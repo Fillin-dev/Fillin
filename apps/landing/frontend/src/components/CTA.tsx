@@ -9,7 +9,7 @@ export const CTA = () => (
       <br />
       <span className="serif-muted">for what's next.</span>
     </h2>
-    <p className="section-description">Your most-used words, just a shortcut away.</p>
+    <p className="section-description">Your go-to text, images, and GIFs, a shortcut away.</p>
     <DownloadButtons />
   </section>
 );

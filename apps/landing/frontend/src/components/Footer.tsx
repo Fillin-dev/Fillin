@@ -8,7 +8,7 @@ export const Footer = () => (
         <img src="/logo.svg" alt="" className="w-6 h-6 dark:invert" />
         <span>Fillin</span>
       </a>
-      <p>&copy; {new Date().getFullYear()} Fillin. Zero tracking. Just your words.</p>
+      <p>&copy; {new Date().getFullYear()} Fillin. Zero tracking. Text, images, and GIFs.</p>
       <a
         href="https://github.com/Fillin-dev/Fillin"
         target="_blank"
