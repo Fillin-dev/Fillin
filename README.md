@@ -1,7 +1,7 @@
 # <img src="apps/landing/frontend/public/logo.png" width="48" height="48" align="top" alt="Fillin Logo" /> Fillin
 
 > **Fill in your own blanks.**  
-> Create instant shortcuts for anything you type repeatedly. Privacy-first, local-first, blazing fast.
+> Create shortcuts for text, images, and GIFs you reuse. Everything is stored locally.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.6-blue?logo=typescript)
 ![React](https://img.shields.io/badge/React-18-61dafb?logo=react)
@@ -23,15 +23,15 @@ The website's **Color theme** control offers **System**, **Light**, and **Dark**
 
 ##  Overview
 
-**Fillin** is a privacy-focused Chrome Extension that expands custom text snippets natively anywhere in your browser using the `Ctrl + Space` hotkey.
+**Fillin** is a local-first Chrome extension that turns short triggers into saved text, images, or GIFs with `Ctrl + Space` (Control on Mac too).
 
-Whether you're typing your email (`/email`), a canned customer support response (`/thanks`), or a multi-line code snippet (`/boilerplate`), Fillin replaces your trigger in milliseconds. It operates **100% locally on your machine**—requiring no user accounts, no cloud sync, and no third-party servers to expand text.
+Type `/email` to insert your email address, or save a screenshot as `/setup` and confirm the preview to replace that trigger with the image in a supported rich-text field. In plain-text or managed editors, use the preview’s copy or download options instead. Fillin stores snippets and original files locally, with no account or cloud sync.
 
 ---
 
 ##  Key Features
 
--  **Instant Snippet Expansion**: Type your snippet trigger (e.g. `/email`) and hit `Ctrl + Space` to expand it inline.
+-  **Text Expansion**: Type a text trigger (e.g. `/email`) and hit `Ctrl + Space` to expand it inline.
 -  **Visual Snippets (0.2.0)**: Save local PNG, JPEG and GIF files with shortcuts, tags, captions and image descriptions. Try them in practice, preview before inserting into native rich-text fields, or explicitly copy/download for other editors. GIF originals retain animation. See [the visual-snippet guide](docs/product/visual-snippets.md) for supported destinations and limits.
 -  **Fill-In Templates (0.1.0)**: Enable **Use template values** for a plain-text snippet such as `Hi {{name}}, thanks for contacting {{company}}.` Expanding asks for each field once, previews the finished message, and inserts it after confirmation. Answers are not saved. Repeated names share one value; `{{date}}`, `{{time}}`, and `{{datetime}}` remain automatic. See [template usage and limits](docs/development/template-fields.md).
 -  **Cursor Placement (0.1.0)**: Add one `{{cursor}}` to an enabled plain-text template to choose where typing resumes, including before a signature or newline. Supported native fields and rich-text positions place the cursor after insertion; unsupported editors explain the limitation and offer clean copying. See [cursor placement](docs/development/cursor-placement.md).
@@ -191,7 +191,7 @@ For a new version, run `pnpm release:version <version>`, refresh dependencies wi
 3. Click **Load unpacked** in the top-left menu.
 4. Select the build directory: `<path-to-repo>/Fillin/apps/extension/dist`.
 5.  **Fillin is ready!**
-   - Click the extension icon in Chrome. The first-use guide helps you save one shortcut, try it in a practice field with `Ctrl + Space` (Control on Mac too), and export a JSON backup.
+   - Click the extension icon in Chrome. The first-use guide helps you save one shortcut, try it in a practice field with `Ctrl + Space` (Control on Mac too), and export a backup. Use a full ZIP backup to keep images and GIFs.
    - You can skip the guide. If you close it after saving your first shortcut, it resumes at practice when you reopen Fillin. Existing libraries open as usual.
    - Use **Export** at the top of the library for later backups, or **Import** to restore JSON or full ZIP backups. Libraries containing media export a full ZIP by default. Practice does not add to usage statistics.
    - On a website, type your saved trigger in a text box and press `Ctrl + Space`.

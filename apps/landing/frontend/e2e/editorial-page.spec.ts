@@ -44,12 +44,16 @@ test('lets keyboard users read FAQ answers and keeps the closing download after 
   await expect(
     page.getByText(/Browser address bars, settings pages, and password fields are excluded/)
   ).not.toBeVisible();
+  const images = page.getByText('Can a shortcut insert an image or GIF?', { exact: true });
+  await images.click();
+  await expect(page.getByText(/confirm the preview to replace your trigger/)).toBeVisible();
+  await expect(page.getByText(/use the copy or download options instead/)).toBeVisible();
   const backup = page.locator('#faq summary').filter({ hasText: 'Is my data secure?' });
   await backup.focus();
   await backup.press('Space');
   await expect(
     page.getByText(
-      'Snippets stay in your browser. Export a JSON backup before removing the extension or switching browsers.'
+      /Export a full ZIP backup to keep images and GIFs/
     )
   ).toBeVisible();
   expect(

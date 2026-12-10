@@ -13,7 +13,7 @@ export const HowItWorks = () => (
           </h2>
         </div>
         <p className="section-description section-copy">
-          Your everyday phrases, ready when you need them.
+          Your everyday replies, screenshots, and GIFs, ready when you need them.
         </p>
       </div>
       <div className="steps-grid">
@@ -21,8 +21,8 @@ export const HowItWorks = () => (
           <span className="step-number" aria-hidden="true">
             01
           </span>
-          <h3 className="feature-title">Save your words</h3>
-          <p className="muted-text">Pair a short trigger with a phrase you type often.</p>
+          <h3 className="feature-title">Save a shortcut</h3>
+          <p className="muted-text">Pair a short trigger with text, an image, or a GIF.</p>
           <code className="inline-code step-example">/email → you@example.com</code>
         </article>
         <article className="step-item">
@@ -30,7 +30,7 @@ export const HowItWorks = () => (
             02
           </span>
           <h3 className="feature-title">Find your place</h3>
-          <p className="muted-text">Type the trigger in a website text field.</p>
+          <p className="muted-text">Type the trigger where you want the snippet to go.</p>
           <code className="inline-code step-example">Reach me at /email</code>
         </article>
         <article className="step-item">
@@ -38,7 +38,9 @@ export const HowItWorks = () => (
             03
           </span>
           <h3 className="feature-title">Let it expand</h3>
-          <p className="muted-text">Press the shortcut. Your saved text takes its place.</p>
+          <p className="muted-text">
+            Press Ctrl + Space. Images and GIFs open a preview so you can confirm first.
+          </p>
           <div className="step-example">
             <kbd className="keycap">Ctrl</kbd>
             <span className="key-plus">+</span>

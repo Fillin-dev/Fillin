@@ -1,15 +1,16 @@
 # Product Documentation
 
-## Product Overview
-Fillin is a blazing-fast, strictly local text-expansion extension for Google Chrome. 
-It replaces tedious typing with instant shortcuts. Instead of typing your long email address, GitHub URL, or recurring Zoom link, you just type a short trigger (e.g. `/zoom`) and hit the hotkey (`Ctrl + Space`).
+## Product overview
 
-## MVP Functionality
-1. **Popup Dashboard**: A clean, accessible UI to manage snippets.
-2. **Text Expansion Engine**: Detects the trigger word directly adjacent to the cursor.
-3. **Seamless Replacement**: Removes the trigger and inserts the full text snippet into the DOM, leaving your cursor perfectly positioned at the end of the newly inserted text.
-4. **Editor Compatibility**: Supports tested native input, textarea and rich-text fields. Managed editors such as Gmail and Notion need application-specific verification; direct media persistence and delivery there are not yet verified.
-5. **Direct Download**: A landing page with an extension download and installation guide.
+Fillin is a local-first Chrome extension for text, image, and GIF shortcuts. Type a trigger such as `/email` or `/setup`, then press **Ctrl + Space** (Control on Mac too). Text replaces the trigger in supported fields. For an image or GIF, review the preview and confirm to replace the trigger in a supported native rich-text field.
 
-## Target Audience
-Developers, support agents, founders, and anyone who finds themselves typing the same strings of text over and over again on a daily basis.
+Managed editors such as Gmail and Notion require application-specific persistence, undo and delivery verification; an editable field alone is not a support guarantee. See the [Gmail feasibility report](../development/gmail-feasibility.md).
+
+## What you can do
+
+- **Save text:** Keep frequently used phrases, links, and replies ready to expand.
+- **Save an image or GIF:** Choose **Image / GIF**, add a local PNG, JPEG, or GIF, and assign a shortcut. A caption or image description is optional.
+- **Use the right fallback:** Plain-text fields cannot contain images. For managed editors such as Google Docs, Gmail, and Notion, use the copy or download actions instead of direct image insertion. Download the original to keep a GIF animated.
+- **Keep a local backup:** Use a full ZIP backup to preserve original media. JSON backups are for text only.
+
+Read the [image and GIF guide](visual-snippets.md) for setup, supported editors, and limits.

@@ -16,8 +16,8 @@ export const Features = ({ keystrokesSaved }: { keystrokesSaved: number }) => {
     <div className="section-shell capability-grid">
       <article className="capability-card capability-tags">
         <FolderOpen size={20} strokeWidth={1.5} className="capability-icon" aria-hidden="true" />
-        <h3 className="feature-title">A place for every phrase.</h3>
-        <p className="muted-text">Group your words with tags. Pick one to try a shortcut.</p>
+        <h3 className="feature-title">A place for every shortcut.</h3>
+        <p className="muted-text">Group your snippets with tags. Pick one to try a text shortcut.</p>
         <div className="tag-choices" role="group" aria-label="Example tags">
           {(Object.keys(examples) as (keyof typeof examples)[]).map((tag) => (
             <button
@@ -39,11 +39,11 @@ export const Features = ({ keystrokesSaved }: { keystrokesSaved: number }) => {
         <Lock size={20} strokeWidth={1.5} className="capability-icon" aria-hidden="true" />
         <h3 className="feature-title">Keep a copy. Keep it yours.</h3>
         <p className="muted-text">
-          Your snippets stay in your browser. Export a JSON backup from the extension whenever you
-          need it.
+          Your snippets stay in your browser. Export a full ZIP backup to keep your text, images,
+          and GIFs.
         </p>
         <div className="backup-preview">
-          <span className="font-mono text-xs break-all">fillin-backup.json</span>
+          <span className="font-mono text-xs break-all">fillin-backup.zip</span>
           <Download size={17} aria-hidden="true" />
         </div>
         <span className="capability-note">Local storage. A backup on your terms.</span>
@@ -68,7 +68,7 @@ export const Features = ({ keystrokesSaved }: { keystrokesSaved: number }) => {
       </article>
       <article className="capability-card capability-editors">
         <Keyboard size={20} strokeWidth={1.5} className="capability-icon" aria-hidden="true" />
-        <h3 className="feature-title">Your words. Everyday places.</h3>
+        <h3 className="feature-title">Text shortcuts in everyday places.</h3>
         <p className="muted-text">
           From a quick reply to a warm introduction. Hover, focus, or tap to preview.
         </p>
