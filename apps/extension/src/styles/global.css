@@ -12,6 +12,7 @@ html.capture-page { width: 100%; min-width: 320px; height: 100%; }
 .capture-status button { margin: 20px 10px 0 0; padding: 10px 16px; border: 1px solid #d8dfeb; border-radius: 10px; background: white; font-size: 13px; }
 
 .suggestion-setting { padding-bottom: 10px; font-size: 11px; color: #344054; }
+.recovery-undo{flex-shrink:0;padding:10px 18px;background:#edf2ff;border-top:1px solid #cbd6e8;font-size:11px;color:#172033}.recovery-undo>div:last-child{display:flex;flex-wrap:wrap;gap:10px;margin-top:5px}.recovery-undo button,.recovery-open-link{color:#1944c7;text-decoration:underline;min-height:28px;font-size:11px}.recovery-undo p{color:#9b2c20;font-size:11px;margin-top:5px}.recovery-open-link{margin-bottom:6px}
 .suggestion-setting label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .suggestion-setting input { accent-color: #2457f5; }
 .suggestion-setting p { font-size: 10px; line-height: 1.5; margin-top: 4px; color: #667085; }
@@ -388,7 +389,21 @@ html.capture-page { width: 100%; min-width: 320px; height: 100%; }
   .snippet-actions {
     display: flex;
     gap: 2px;
+    flex-shrink: 0;
   }
+  .library-views { display:flex; gap:4px; padding:12px 0 0; }
+  .library-views button { flex:1; border-radius:9px; padding:7px 8px; color:#526078; font-size:11px; font-weight:600; min-height:32px; }
+  .library-views button[aria-pressed='true'] { background:#edf2ff; color:#1944c7; box-shadow:inset 0 0 0 1px #dce5ff; }
+  .recent-guidance { display:flex; gap:8px; justify-content:space-between; align-items:center; margin:10px 18px 0; font-size:10px; color:#526078; }
+  .recent-guidance button { flex-shrink:0; color:#1944c7; text-decoration:underline; min-height:32px; max-width:90px; }
+  .clear-library-filters { color:#1944c7; font-size:11px; text-align:left; margin:7px 18px 0; }
+  .pin-button[aria-pressed='true'] { color:#1944c7; background:#edf2ff; }
+  .snippet-more { position:relative; }
+  .snippet-more summary { list-style:none; cursor:pointer; }
+  .snippet-more summary::-webkit-details-marker { display:none; }
+  .snippet-action-list { position:absolute; top:30px; right:0; min-width:145px; z-index:3; border:1px solid #d6dfef; background:#fff; box-shadow:0 8px 24px #1720331a; padding:5px; border-radius:10px; }
+  .snippet-action-list button { display:flex; align-items:center; gap:9px; width:100%; text-align:left; padding:9px; border-radius:6px; font-size:12px; }
+  .snippet-action-list button:hover { background:#edf2ff; }
   .snippet-actions .icon-button {
     width: 27px;
     height: 27px;

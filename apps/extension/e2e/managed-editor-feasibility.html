@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Managed editor feasibility fixture — not Gmail</title></head>
+<body>
+  <h1>Managed editor acceptance fixture</h1>
+  <p>This local fixture models an editor that saves browser editing events and strips un-ingested media. It does not reproduce or prove Gmail behavior.</p>
+  <section aria-label="Test compose A"><h2>Compose A</h2><div id="compose-a" contenteditable="true" role="textbox" aria-label="Message A"></div><pre id="saved-a" aria-label="Saved model A"></pre></section>
+  <section aria-label="Test compose B"><h2>Compose B</h2><div id="compose-b" contenteditable="true" role="textbox" aria-label="Message B"></div><pre id="saved-b" aria-label="Saved model B"></pre></section>
+  <script>
+    // Test-only acceptance model, deliberately stricter than ordinary contenteditable.
+    // No Gmail selectors, private APIs, mailbox data or remote network requests.
+    window.fixtureEvents = [];
+    for (const id of ['a', 'b']) {
+      const field = document.querySelector('#compose-' + id);
+      const output = document.querySelector('#saved-' + id);
+      const key = 'managed-feasibility-' + id;
+      field.innerHTML = localStorage.getItem(key) || '';
+      output.textContent = field.innerHTML;
+      for (const name of ['input', 'beforeinput', 'paste', 'drop']) field.addEventListener(name, event => {
+        window.fixtureEvents.push({ compose: id, type: name, trusted: event.isTrusted, inputType: event.inputType || '' });
+      });
+      field.addEventListener('input', event => {
+        if (!event.isTrusted) return;
+        const persisted = document.createElement('template');
+        persisted.innerHTML = field.innerHTML;
+        // Simulate an application that requires its own media-ingestion path.
+        // Visible data/blob URLs alone are explicitly not delivery evidence.
+        persisted.content.querySelectorAll('img').forEach(image => {
+          if (!image.getAttribute('src')?.startsWith('/accepted-asset/')) image.remove();
+        });
+        localStorage.setItem(key, persisted.innerHTML);
+        output.textContent = persisted.innerHTML;
+      });
+    }
+  </script>
+</body>
+</html>

@@ -9,7 +9,12 @@ interface Props {
   media?: boolean;
 }
 
-export function ConfirmDialog({ trigger, onConfirm, onCancel, media = false }: Props) {
+export function ConfirmDialog({
+  trigger,
+  onConfirm,
+  onCancel,
+  media = false,
+}: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const close = () => {
@@ -23,10 +28,13 @@ export function ConfirmDialog({ trigger, onConfirm, onCancel, media = false }: P
         </span>
         <h2 id="delete-heading">Delete snippet?</h2>
         <p>
-          <strong className="dialog-trigger">{trigger}</strong> will be permanently removed.{' '}
+          <strong className="dialog-trigger">{trigger}</strong> will move to
+          Recently deleted for 30 days.{' '}
           {media
-            ? 'Export a full ZIP backup from your library first if you want to keep this snippet and its original image.'
-            : 'Export a backup first if you want to keep a copy.'}
+            ? 'Its original image and retained history stay protected during that time. '
+            : ''}
+          You can undo this deletion or restore it from History & recovery.
+          Library backups exclude deleted snippets and history.
         </p>
         {error && (
           <p role="alert" className="form-error">
@@ -34,7 +42,12 @@ export function ConfirmDialog({ trigger, onConfirm, onCancel, media = false }: P
           </p>
         )}
         <div className="dialog-actions">
-          <button className="popup-secondary" data-dialog-initial disabled={busy} onClick={close}>
+          <button
+            className="popup-secondary"
+            data-dialog-initial
+            disabled={busy}
+            onClick={close}
+          >
             Cancel
           </button>
           <button
@@ -48,7 +61,9 @@ export function ConfirmDialog({ trigger, onConfirm, onCancel, media = false }: P
                 await onConfirm();
               } catch (err) {
                 setError(
-                  err instanceof Error ? err.message : 'Could not delete this snippet. Try again.'
+                  err instanceof Error
+                    ? err.message
+                    : 'Could not delete this snippet. Try again.',
                 );
               } finally {
                 setBusy(false);

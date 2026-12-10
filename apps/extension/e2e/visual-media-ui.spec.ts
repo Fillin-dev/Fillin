@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { test, expect } from './fixtures';
 import type { Page } from '@playwright/test';
 import path from 'node:path';
@@ -26,6 +27,7 @@ test.beforeEach(async ({ extensionWorker }) => {
       ],
     });
   });
+  await upgradeFixtureLibrary(extensionWorker);
 });
 
 async function fill(editor: Page, trigger = '/setup') {
@@ -328,7 +330,7 @@ test('shows a recoverable missing-file error without deleting the saved shortcut
   ).toBeVisible();
   await editor.evaluate(async () => {
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open('fillin-media-v1', 1);
+      const request = indexedDB.open('fillin-media-v1', 2);
       request.onsuccess = () => {
         const db = request.result,
           tx = db.transaction('assets', 'readwrite');
@@ -349,9 +351,10 @@ test('shows a recoverable missing-file error without deleting the saved shortcut
   await expect(editor.getByRole('alert')).toContainText('unavailable');
   await expect(editor.getByLabel('Shortcut', { exact: true })).toHaveValue('/setup');
   await expect(editor.getByRole('button', { name: 'Save image', exact: true })).toBeDisabled();
-  const library = (
-    await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_snippets'))
-  ).fillin_snippets;
+  const library = ((value: any) => value?.snippets ?? value)(
+    (await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+      .fillin_snippets
+  );
   expect(library.some((snippet: { trigger: string }) => snippet.trigger === '/setup')).toBe(true);
   await editor.getByLabel('Choose image or GIF').setInputFiles(png);
   await expect(editor.getByRole('button', { name: 'Save image', exact: true })).toBeEnabled();

@@ -1,4 +1,4 @@
-import { Snippet, snippetSchema } from '@fillin/shared';
+import { Snippet, snippetSchema, librarySnippets } from '@fillin/shared';
 
 export const SNIPPET_READ_ERROR =
   'Could not read your saved snippets. Nothing has been changed. Try again.';
@@ -8,6 +8,8 @@ export const SNIPPET_WRITE_ERROR = 'Could not save your snippets. Try again.';
 export const SNIPPET_VERSION_ERROR = 'This library contains a newer snippet format. Update Fillin before changing it. Your data has been left untouched.';
 
 export function validateSnippetLibrary(value: unknown): Snippet[] {
+  if (value && typeof value === 'object' && !Array.isArray(value) && 'libraryVersion' in value && value.libraryVersion !== 1) throw new Error(SNIPPET_VERSION_ERROR);
+  try { value = librarySnippets(value); } catch { throw new Error(SNIPPET_DATA_ERROR); }
   if (Array.isArray(value) && value.some(item => item && typeof item === 'object' &&
       (('kind' in item && item.kind !== undefined && !['text', 'media'].includes(item.kind)) ||
        ('mediaVersion' in item && item.mediaVersion !== undefined && item.mediaVersion !== 1)))) {

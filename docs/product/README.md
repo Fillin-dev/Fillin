@@ -8,7 +8,7 @@ It replaces tedious typing with instant shortcuts. Instead of typing your long e
 1. **Popup Dashboard**: A clean, accessible UI to manage snippets.
 2. **Text Expansion Engine**: Detects the trigger word directly adjacent to the cursor.
 3. **Seamless Replacement**: Removes the trigger and inserts the full text snippet into the DOM, leaving your cursor perfectly positioned at the end of the newly inserted text.
-4. **Universal Integration**: Functions perfectly inside input boxes, text areas, and complex WYSIWYG editors (like Notion and Gmail).
+4. **Editor Compatibility**: Supports tested native input, textarea and rich-text fields. Managed editors such as Gmail and Notion need application-specific verification; direct media persistence and delivery there are not yet verified.
 5. **Direct Download**: A landing page with an extension download and installation guide.
 
 ## Target Audience

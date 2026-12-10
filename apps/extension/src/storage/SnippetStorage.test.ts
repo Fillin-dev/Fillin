@@ -169,6 +169,7 @@ describe.each(['web', 'chrome'])('%s snippet storage', (kind) => {
     read?.mockRestore();
     readFailure = false;
     expect(snapshot()).toEqual(before);
+    await (repository as ChromeStorageRepository | WebStorageRepository).migrate();
     await service.createSnippet('/new', 'New');
     expect((await repository.getAll()).map((s) => s.trigger)).toEqual([
       '/saved',
@@ -189,6 +190,7 @@ describe.each(['web', 'chrome'])('%s snippet storage', (kind) => {
 
   it('reports a failed write, preserves the original, and allows retry', async () => {
     seed([snippet]);
+    await (repository as ChromeStorageRepository | WebStorageRepository).migrate();
     const before = snapshot();
     writeFailure = true;
     await expect(

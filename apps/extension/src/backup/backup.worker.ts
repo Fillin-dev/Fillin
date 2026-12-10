@@ -5,7 +5,7 @@ import type { Snippet } from '@fillin/shared';
 self.onmessage = async (
   event: MessageEvent<
     | { action: 'read'; file: Blob }
-    | { action: 'write'; snippets: Snippet[]; assets: PreparedMedia[] }
+    | { action: 'write'; snippets: Snippet[]; assets: PreparedMedia[]; pins?: Record<string, number> }
   >
 ) => {
   try {
@@ -13,7 +13,7 @@ self.onmessage = async (
     const result =
       request.action === 'read'
         ? await decodeBackup(request.file)
-        : await encodeBackup(request.snippets, request.assets);
+        : await encodeBackup(request.snippets, request.assets, request.pins);
     self.postMessage({ ok: true, result });
   } catch (error) {
     self.postMessage({

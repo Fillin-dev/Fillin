@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { test, expect, waitForExtension, openExtensionWindow } from './fixtures';
 
 test.beforeEach(async ({ extensionWorker }) => {
@@ -17,6 +18,7 @@ test.beforeEach(async ({ extensionWorker }) => {
       ],
     });
   });
+  await upgradeFixtureLibrary(extensionWorker);
 });
 
 test('defaults off, enables from the popup, persists, and synchronizes a second extension window', async ({

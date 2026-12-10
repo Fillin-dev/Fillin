@@ -5,15 +5,48 @@ import { showTemplateDialog } from '../templates/TemplateDialog';
 import { stopInlineSession } from '../templates/InlineSession';
 import type { MediaSnippet, TextSnippet } from '@fillin/shared';
 import { showMediaDialog } from '../media/MediaDialog';
+import { recentClient as recentService } from '../../services/recentClient';
+
+export type InvocationContext = {
+  source: 'website' | 'practice';
+  identity?: Pick<Snippet, 'id' | 'updatedAt'>;
+};
+
+type Expandable = (Pick<TextSnippet, 'content' | 'isHtml' | 'templateVersion' | 'dateFormat' | 'editAfterInsert'> & { kind?: 'text' }) | MediaSnippet;
+
+/** One confirmed-result path for hotkey, palette and suggestions. */
+export async function expandSnippet(
+  adapter: InputAdapter, snippet: Expandable, start: number, end: number,
+  eligible: () => boolean = () => true, copyOnly = false,
+  invocation: InvocationContext = { source: 'website' }
+): Promise<InsertionResult> {
+  let generation: string | undefined;
+  // Content scripts also run on HTTP pages where randomUUID may be unavailable.
+  const eventId = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+  const identity = invocation.identity;
+  if (invocation.source === 'website' && identity) {
+    const before = adapter.getText(), cursor = adapter.getCursorPosition();
+    try { generation = (await recentService.get()).generation; } catch { /* Activity failure never prevents insertion. */ }
+    if (!eligible() || adapter.getText() !== before || adapter.getCursorPosition() !== cursor) return 'failed';
+  }
+  let insertedLength: number | undefined;
+  const result = await performExpansion(adapter, snippet, start, end, eligible, copyOnly, length => { insertedLength = length; });
+  if (result === 'inserted' && invocation.source === 'website') {
+    if (insertedLength !== undefined) void statsService.recordExpansion(end - start, insertedLength).catch(() => {});
+    if (identity && generation) void recentService.record({ id: identity.id, updatedAt: identity.updatedAt, generation, eventId }).catch(() => {});
+  }
+  return result;
+}
 
 /** Both existing insertion entry points resolve the same saved content. */
-export async function expandSnippet(
+async function performExpansion(
   adapter: InputAdapter,
   snippet: (Pick<TextSnippet, 'content' | 'isHtml' | 'templateVersion' | 'dateFormat' | 'editAfterInsert'> & { kind?: 'text' }) | MediaSnippet,
   start: number,
   end: number,
   eligible: () => boolean = () => true,
-  copyOnly = false
+  copyOnly = false,
+  inserted: (length: number) => void = () => {}
 ): Promise<InsertionResult> {
   try {
     if (snippet.kind === 'media') {
@@ -42,11 +75,11 @@ export async function expandSnippet(
             throw new Error('Cursor placement is unavailable for this position. Choose Copy completed message and place the cursor manually.');
           }
           const outcome = await adapter.replaceTextWithCursor(start, end, content, cursorOffset);
-          if (outcome.result === 'inserted') void statsService.recordExpansion(end - start, outcome.insertedLength).catch(() => {});
+          if (outcome.result === 'inserted') inserted(outcome.insertedLength);
           return outcome.result;
         }
         const outcome = await adapter.replaceText(start, end, content, false) ?? 'failed';
-        if (outcome === 'inserted') void statsService.recordExpansion(end - start, content.length).catch(() => {});
+        if (outcome === 'inserted') inserted(content.length);
         return outcome;
       };
       try {
@@ -57,7 +90,7 @@ export async function expandSnippet(
             const outcome = adapter.startInlineEditing(start, end, layout, eligible);
             if (outcome.result === 'inserted') {
               const labels = layout.placeholders.reduce((sum, p) => sum + p.end - p.start, 0);
-              void statsService.recordExpansion(end - start, Math.max(0, outcome.insertedLength - labels)).catch(() => {});
+              inserted(Math.max(0, outcome.insertedLength - labels));
               return 'inserted';
             }
             if (outcome.result === 'failed') return 'failed';
@@ -92,7 +125,7 @@ export async function expandSnippet(
     const outcome = await adapter.replaceText(start, end, content, snippet.isHtml);
     const result = outcome ?? 'failed';
     if (result === 'inserted') {
-      void statsService.recordExpansion(end - start, content.length).catch(() => {});
+      inserted(content.length);
     }
     return result;
   } catch {

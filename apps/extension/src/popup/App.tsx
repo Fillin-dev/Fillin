@@ -12,6 +12,11 @@ import { FirstUseGuide } from '../components/FirstUseGuide';
 import { SuggestionToggle } from '../components/SuggestionToggle';
 import { Plus, Zap } from 'lucide-react';
 import { openMediaEditor } from '../media/openMediaEditor';
+import { RecoveryGate } from '../components/RecoveryGate';
+import { useLibraryActivity } from '../hooks/useLibraryActivity';
+import { duplicateTrigger } from '../services/libraryViews';
+import { openRecovery } from '../recovery/openRecovery';
+import { UndoDeletion } from '../recovery/UndoDeletion';
 
 export function App() {
   const {
@@ -20,12 +25,14 @@ export function App() {
     error,
     loadError,
     reload,
+    refresh,
     createSnippet,
     updateSnippet,
     deleteSnippet,
     loadStarterPack,
     importSnippets,
   } = useSnippets(snippetService);
+  const activity = useLibraryActivity(snippetService);
 
   const { stats, formattedTimeSaved } = useStats();
   const {
@@ -40,10 +47,16 @@ export function App() {
 
   const [view, setView] = useState<'list' | 'form'>('list');
   const [editingSnippet, setEditingSnippet] = useState<Snippet | undefined>(undefined);
+  const [duplicateSource, setDuplicateSource] = useState<Snippet>();
+  const [duplicateDraft, setDuplicateDraft] = useState<Snippet>();
+  const [allowCaptured, setAllowCaptured] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [pendingDeleteVersion, setPendingDeleteVersion] = useState<number>();
   const [isBlacklistModalOpen, setIsBlacklistModalOpen] = useState(false);
   const [mediaError, setMediaError] = useState('');
+  const [undo, setUndo] = useState<Snippet>();
+  const showRecovery = (id?: string) => { void openRecovery(id).catch(error => setMediaError(error instanceof Error ? error.message : 'Could not open recovery.')); };
 
   const openImage = async (id?: string) => {
     setMediaError('');
@@ -59,11 +72,13 @@ export function App() {
   const pendingDeleteSnippet = snippets.find((s) => s.id === pendingDeleteId);
 
   const handleNew = () => {
+    setDuplicateSource(undefined);
     setEditingSnippet(undefined);
     setView('form');
   };
 
   const handleEdit = (snippet: Snippet) => {
+    setDuplicateSource(undefined);
     if (snippet.kind === 'media') {
       void openImage(snippet.id);
       return;
@@ -72,7 +87,19 @@ export function App() {
     setView('form');
   };
 
-  const handleDelete = (id: string) => setPendingDeleteId(id);
+  const handleDuplicate = (source: Snippet) => {
+    if (source.kind === 'media') {
+      void openMediaEditor(source.id, true).catch(error => setMediaError(error instanceof Error ? error.message : 'Could not open duplicate draft.'));
+      return;
+    }
+    setDuplicateSource(source);
+    setDuplicateDraft({ ...source, id: crypto.randomUUID(), trigger: duplicateTrigger(source.trigger, snippets) });
+    setEditingSnippet(undefined);
+    setAllowCaptured(false);
+    setView('form');
+  };
+
+  const handleDelete = (id: string) => { setPendingDeleteVersion(snippets.find(snippet => snippet.id === id)?.updatedAt); setPendingDeleteId(id); };
 
   const handleSave = async (
     trigger: string,
@@ -81,8 +108,13 @@ export function App() {
     tags?: string[],
     template?: TemplateOptions
   ) => {
-    if (editingSnippet) {
-      await updateSnippet(editingSnippet.id, trigger, content, isHtml, tags, template);
+    if (duplicateSource) {
+      try {
+        await snippetService.duplicateSnippet(duplicateSource, { trigger, content, isHtml, tags, ...template }, allowCaptured);
+        await refresh();
+      } catch (error) { await refresh(); throw error; }
+    } else if (editingSnippet) {
+      await updateSnippet(editingSnippet.id, trigger, content, isHtml, tags, template, editingSnippet.updatedAt);
     } else {
       await createSnippet(trigger, content, isHtml, tags, template);
     }
@@ -90,7 +122,9 @@ export function App() {
 
   const handleConfirmDelete = async () => {
     if (pendingDeleteId) {
-      await deleteSnippet(pendingDeleteId);
+      const deleted = pendingDeleteSnippet;
+      await deleteSnippet(pendingDeleteId, pendingDeleteVersion);
+      if (deleted) setUndo(deleted);
       setPendingDeleteId(null);
     }
   };
@@ -138,13 +172,23 @@ export function App() {
 
   /* ── Main ── */
   return (
-    <FirstUseGuide snippets={snippets} onClose={reload}>
-      <div className="popup-shell">
+    <RecoveryGate><FirstUseGuide snippets={snippets} onClose={reload}>
+      <main className="popup-shell">
         {view === 'list' ? (
           <>
             <div className="library-main">
               <SnippetList
                 snippets={snippets}
+                pins={activity.pins}
+                recent={activity.recent}
+                activityLoading={activity.loading}
+                pinError={activity.pinError}
+                recentError={activity.recentError}
+                onRetryActivity={activity.reload}
+                onPin={activity.setPinned}
+                onClearRecent={activity.clearRecent}
+                onDuplicate={handleDuplicate}
+                onHistory={showRecovery}
                 onEdit={handleEdit}
                 onDelete={handleDelete}
                 searchQuery={searchQuery}
@@ -160,6 +204,7 @@ export function App() {
             </div>
 
             {/* Footer Area: Stats + CTA */}
+            {undo && <UndoDeletion key={undo.id + ':' + undo.updatedAt} snippet={undo} onDone={() => setUndo(undefined)} onRestored={refresh} />}
             <footer className="library-footer">
               <SuggestionToggle />
               {/* Gamification metric */}
@@ -182,7 +227,7 @@ export function App() {
                   className="popup-secondary media-create-button"
                   aria-label="Create image or GIF"
                 >
-                  Image / GIF
+                  Image or GIF
                 </button>
               </div>
               <p className="expansion-hint">
@@ -223,14 +268,21 @@ export function App() {
           </>
         ) : (
           <SnippetForm
-            snippet={editingSnippet}
+            key={duplicateSource ? duplicateDraft?.id : editingSnippet?.id ?? 'new'}
+            snippet={duplicateSource ? duplicateDraft : editingSnippet}
+            duplicate={!!duplicateSource}
+            sourceChanged={!!duplicateSource && snippets.find(snippet => snippet.id === duplicateSource.id)?.updatedAt !== duplicateSource.updatedAt}
+            allowCaptured={allowCaptured}
+            onAllowCaptured={setAllowCaptured}
+            onReloadSource={duplicateSource && snippets.some(snippet => snippet.id === duplicateSource.id) ? () => handleDuplicate(snippets.find(snippet => snippet.id === duplicateSource.id)!) : undefined}
             existingSnippets={snippets}
+            onOpenRecovery={() => showRecovery(editingSnippet?.id)}
             onSave={handleSave}
             onCancel={() => setView('list')}
             error={error}
           />
         )}
-      </div>
-    </FirstUseGuide>
+      </main>
+    </FirstUseGuide></RecoveryGate>
   );
 }

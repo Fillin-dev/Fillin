@@ -16,6 +16,7 @@ if (typeof chrome !== 'undefined' && chrome.runtime?.onMessage) installSelection
 let snippetsCache: Record<string, Snippet> = {};
 let triggersCache: string[] = [];
 let fullSnippetsCache: Snippet[] = [];
+let storedContentFingerprint: string | null = null;
 let blacklistedDomainsCache: string[] = [];
 
 export function isSnippetCurrent(snippet: Snippet): boolean {
@@ -40,6 +41,7 @@ export function isCurrentSiteBlacklisted(): boolean {
 export function updateCache(
   snippets: (Snippet | { trigger: string; content: string; isHtml?: boolean; tags?: string[] })[]
 ) {
+  storedContentFingerprint = null;
   stopInlineSession();
   cancelTemplateDialog();
   suggestions?.close();
@@ -69,7 +71,12 @@ export function updateCache(
 
 export function updateStoredSnippetCache(value: unknown) {
   try {
-    updateCache(validateSnippetLibrary(value === undefined ? [] : value));
+    const snippets = validateSnippetLibrary(value === undefined ? [] : value);
+    const fingerprint = JSON.stringify(snippets);
+    // Pin/state-only changes must not dispose valid bookmarks or previews.
+    if (fingerprint === storedContentFingerprint) return;
+    updateCache(snippets);
+    storedContentFingerprint = fingerprint;
   } catch {
     // Disable expansion of unreadable data without changing persistent storage.
     // The popup provides the error message and retry action.
@@ -171,7 +178,7 @@ export function handleKeyDown(e: KeyboardEvent) {
       if (snippet !== undefined) {
         e.preventDefault();
         e.stopPropagation();
-        void expandSnippet(adapter, snippet, detection.start, detection.end, () => !isCurrentSiteBlacklisted() && !!targetEl?.isConnected && isSnippetCurrent(snippet));
+        void expandSnippet(adapter, snippet, detection.start, detection.end, () => !isCurrentSiteBlacklisted() && !!targetEl?.isConnected && isSnippetCurrent(snippet), false, { source: 'website', identity: snippet });
       }
     }
   }

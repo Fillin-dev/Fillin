@@ -304,7 +304,9 @@ export class SuggestionController {
         snippet,
         captured.start,
         captured.end,
-        () => this.enabled && this.dependencies.allowed() && captured.element.isConnected && this.dependencies.snippets().includes(snippet)
+        () => this.enabled && this.dependencies.allowed() && captured.element.isConnected && this.dependencies.snippets().includes(snippet),
+        false,
+        { source: 'website', identity: snippet }
       );
   }
   private keydown = (event: KeyboardEvent) => {

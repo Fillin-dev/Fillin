@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { test, expect, chromium, type TestInfo } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -33,6 +34,7 @@ async function withNativePopup(
         });
       }
     }, snippets);
+    await upgradeFixtureLibrary(worker);
     const url = new URL('src/popup/index.html', worker.url()).href;
     const client = await context.newCDPSession(context.pages()[0]);
     await worker.evaluate(() => chrome.action.openPopup());

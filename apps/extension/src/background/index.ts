@@ -3,6 +3,7 @@ import { BlacklistService } from '../services/BlacklistService';
 import { SuggestionSettings } from '../services/SuggestionSettings';
 import { installCaptureMenu } from '../capture/contextMenu';
 import { installMediaTransfer } from './mediaTransfer';
+import { RecentService } from '../services/RecentService';
 import {
   isStorageUpdateRequest,
   StorageUpdateResponse,
@@ -11,6 +12,7 @@ import {
 const stats = new StatsService(true);
 const blacklist = new BlacklistService(true);
 const suggestions = new SuggestionSettings(true);
+const recent = new RecentService(true);
 installCaptureMenu();
 installMediaTransfer();
 
@@ -33,6 +35,8 @@ chrome.runtime.onMessage.addListener(
 
     const update = async (): Promise<unknown> => {
       switch (message.operation) {
+        case 'recordRecent': return recent.record(message.event);
+        case 'clearRecent': return recent.clear();
         case 'setSuggestions':
           return suggestions.set(message.enabled);
         case 'recordExpansion':

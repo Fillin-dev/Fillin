@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { test, expect, chromium, type BrowserContext } from '@playwright/test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,6 +28,7 @@ test('visual library: create, restart Chrome, find the image and use its confirm
         fillin_snippets: [],
       })
     );
+    await upgradeFixtureLibrary(worker);
     const editor = await context!.newPage();
     await editor.goto(`chrome-extension://${id}/src/media/editor/index.html`);
     await editor.getByLabel('Shortcut', { exact: true }).fill('/restart');

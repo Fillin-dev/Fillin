@@ -71,7 +71,8 @@ export function useSnippets(service: SnippetService) {
     content: string,
     isHtml: boolean = false,
     tags?: string[],
-    template?: TemplateOptions
+    template?: TemplateOptions,
+    expectedUpdatedAt?: number
   ) => {
     try {
       setError(null);
@@ -81,7 +82,7 @@ export function useSnippets(service: SnippetService) {
         isHtml,
         tags,
         ...template,
-      });
+      }, expectedUpdatedAt);
       await loadSnippets();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update snippet');
@@ -89,10 +90,10 @@ export function useSnippets(service: SnippetService) {
     }
   };
 
-  const deleteSnippet = async (id: string) => {
+  const deleteSnippet = async (id: string, expectedUpdatedAt?: number) => {
     try {
       setError(null);
-      await service.deleteSnippet(id);
+      await service.deleteSnippet(id, expectedUpdatedAt);
       await loadSnippets();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete snippet');
@@ -134,5 +135,6 @@ export function useSnippets(service: SnippetService) {
     loadStarterPack,
     importSnippets,
     reload: () => loadSnippets(true),
+    refresh: () => loadSnippets(false),
   };
 }

@@ -1,4 +1,4 @@
-export async function openMediaEditor(id?: string): Promise<void> {
+export async function openMediaEditor(id?: string, duplicate = false): Promise<void> {
   const path = 'src/media/editor/index.html';
   const url = new URL(
     typeof chrome !== 'undefined' && chrome.runtime?.getURL
@@ -7,6 +7,7 @@ export async function openMediaEditor(id?: string): Promise<void> {
     location.href
   );
   if (id) url.searchParams.set('id', id);
+  if (duplicate) url.searchParams.set('duplicate', '1');
   if (typeof chrome !== 'undefined' && chrome.tabs?.create)
     await chrome.tabs.create({ url: url.href });
   else {

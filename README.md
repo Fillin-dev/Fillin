@@ -43,7 +43,7 @@ Whether you're typing your email (`/email`), a canned customer support response 
 -  **Universal DOM & Canvas Adapters**:
   - **Standard Inputs & Textareas**: Full support for `<input>` and `<textarea>` elements.
   - **React-Controlled Fields**: Bypasses React's internal value setter override (`Object.getOwnPropertyDescriptor`) so synthetic events bubble naturally.
-  - **Rich-Text & ContentEditable Editors**: Native support for complex wrappers like Notion, Gmail, and rich text editors (`isContentEditable`).
+  - **Rich-Text & ContentEditable Editors**: Tested native rich-text fields use the generic contenteditable adapter. Managed editors such as Gmail and Notion require separate persistence and undo verification; appearing editable is not a support guarantee. See the [Gmail feasibility work](docs/development/gmail-feasibility.md).
   - **Web Components & Shadow DOM**: Pierces Shadow DOM boundaries (e.g., YouTube search bar) and dispatches composed input/change events across shadow boundaries.
   - **Google Docs Canvas Adapter**: Dedicated adapter with an ephemeral, privacy-first keystroke buffer and clipboard bridge tailored for Google Docs' custom HTML5 canvas rendering engine.
   - **Restricted Inputs**: Automatically handles cursor position calculation for HTML5 input types (`search`, `url`, `tel`).

@@ -13,8 +13,9 @@ export function mediaArchivePath(asset: { assetId: string; mime: string }): stri
 export const backupManifestSchema = z
   .object({
     format: z.literal('fillin-backup'),
-    formatVersion: z.literal(1),
-    minReaderVersion: z.literal(1),
+    formatVersion: z.union([z.literal(1), z.literal(2)]),
+    minReaderVersion: z.union([z.literal(1), z.literal(2)]),
+    pins: z.record(z.string(), z.number().finite().nonnegative()).optional(),
     exportedAt: z.number().finite().nonnegative(),
     snippets: z.array(snippetSchema).max(10_000),
     assets: z
@@ -31,6 +32,18 @@ export const backupManifestSchema = z
         code: 'custom',
         message: 'The backup contains duplicate, missing or inconsistent entries.',
       });
+    if (
+      manifest.formatVersion === 1
+        ? manifest.minReaderVersion !== 1 || manifest.pins !== undefined
+        : manifest.minReaderVersion !== 2 || manifest.pins === undefined
+    )
+      fail();
+    if (
+      Object.keys(manifest.pins ?? {}).some(
+        (id) => !manifest.snippets.some((snippet) => snippet.id === id)
+      )
+    )
+      fail();
     for (const asset of manifest.assets) {
       if (
         !mediaDescriptorSchema.safeParse(asset).success ||

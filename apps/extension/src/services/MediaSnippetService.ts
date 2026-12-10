@@ -45,7 +45,7 @@ export class MediaSnippetService {
   async save(
     draft: Draft,
     file?: Blob,
-    options: { id?: string; expectedUpdatedAt?: number; signal?: AbortSignal } = {}
+    options: { id?: string; expectedUpdatedAt?: number; signal?: AbortSignal; duplicate?: MediaSnippet; allowCaptured?: boolean } = {}
   ): Promise<MediaSnippet> {
     const prepared = file ? await this.prepare(file, options.signal) : undefined;
     const check = () => {
@@ -54,6 +54,14 @@ export class MediaSnippetService {
     return withSnippetWriteLock(async () => {
       check();
       const library = validateSnippetLibrary(await this.snippets.getAll());
+      const source = options.duplicate;
+      if (source) {
+        const current = library.find(snippet => snippet.id === source.id);
+        if ((!current || current.updatedAt !== source.updatedAt) && !options.allowCaptured)
+          throw new Error('The source changed or was removed. Reload the source or explicitly keep your captured draft.');
+        if (!current && !prepared)
+          throw new Error('The source was removed. Restore it or choose a replacement file before saving this duplicate.');
+      }
       const existing = options.id ? library.find((s) => s.id === options.id) : undefined;
       if (options.id && (!existing || existing.kind !== 'media'))
         throw new Error('This media snippet no longer exists. Reload the library.');
@@ -67,11 +75,12 @@ export class MediaSnippetService {
       let asset: PreparedMedia;
       if (prepared) asset = prepared;
       else {
-        const record = old ? await this.assets.read(old.assetId) : undefined;
+        const original = old ?? source;
+        const record = original ? await this.assets.read(original.assetId) : undefined;
         if (
           !record ||
-          !old ||
-          !sameAsset(old, record) ||
+          !original ||
+          !sameAsset(original, record) ||
           (await mediaHash(record.original)) !== record.assetId
         )
           throw missing();
@@ -157,7 +166,7 @@ export class MediaSnippetService {
 
   /** Snapshot Blobs remain usable even if a page is suspended beyond its lease. */
   async withSnapshot<T>(
-    consume: (snapshot: { snippets: Snippet[]; assets: Map<string, AssetRecord> }) => Promise<T>
+    consume: (snapshot: { snippets: Snippet[]; assets: Map<string, AssetRecord>; pins: Record<string, number> }) => Promise<T>
   ): Promise<T> {
     const id = crypto.randomUUID();
     const snapshot = await withSnippetWriteLock(async () => {
@@ -173,7 +182,7 @@ export class MediaSnippetService {
         if (!sameAsset(snippet, asset)) throw missing();
       }
       await this.assets.pin({ id, assetIds: [...assets.keys()], expiresAt: this.now() + LEASE });
-      return { snippets, assets };
+      return { snippets, assets, pins: await this.snippets.getPins?.() ?? {} };
     }, true);
     try {
       return await consume(snapshot);
@@ -224,7 +233,7 @@ export class MediaSnippetService {
       const snippets = validateSnippetLibrary(await this.snippets.getAll());
       const now = this.now();
       return this.assets.collect(
-        mediaOnly(snippets).map((s) => s.assetId),
+        [...mediaOnly(snippets).map((s) => s.assetId), ...(await this.snippets.recoveryRoots?.() ?? [])],
         now - GRACE,
         now
       );

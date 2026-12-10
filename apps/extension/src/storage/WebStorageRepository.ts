@@ -1,41 +1,41 @@
-import { Snippet } from '@fillin/shared';
-import { SnippetRepository } from './SnippetRepository';
+import { JournaledLibrary } from './JournaledLibrary';
+import type { RecoveryStore } from './RecoveryStore';
 import {
-  validateSnippetLibrary,
   SNIPPET_READ_ERROR,
   SNIPPET_DATA_ERROR,
   SNIPPET_WRITE_ERROR,
 } from './validateSnippetLibrary';
 
-const STORAGE_KEY = 'fillin_snippets';
-
-export class WebStorageRepository implements SnippetRepository {
-  async getAll(): Promise<Snippet[]> {
-    let data: string | null;
-    try {
-      data = localStorage.getItem(STORAGE_KEY);
-    } catch {
-      throw new Error(SNIPPET_READ_ERROR);
-    }
-    if (data === null) return [];
-
-    let value: unknown;
-    try {
-      value = JSON.parse(data);
-    } catch {
-      throw new Error(SNIPPET_DATA_ERROR);
-    }
-    return validateSnippetLibrary(value);
+export class WebStorageRepository extends JournaledLibrary {
+  constructor(recovery?: RecoveryStore) {
+    super(
+      {
+        read: async () => {
+          let raw;
+          try {
+            raw = localStorage.getItem('fillin_snippets');
+          } catch {
+            throw new Error(SNIPPET_READ_ERROR);
+          }
+          if (raw === null) return undefined;
+          try {
+            return JSON.parse(raw);
+          } catch {
+            throw new Error(SNIPPET_DATA_ERROR);
+          }
+        },
+        write: async (value) => {
+          try {
+            localStorage.setItem('fillin_snippets', JSON.stringify(value));
+          } catch {
+            throw new Error(SNIPPET_WRITE_ERROR);
+          }
+        },
+      },
+      recovery
+    );
   }
-
-  async save(snippets: Snippet[]): Promise<void> {
-    const validated = validateSnippetLibrary(snippets);
-    // Never replace a library that cannot currently be read and validated.
-    await this.getAll();
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(validated));
-    } catch {
-      throw new Error(SNIPPET_WRITE_ERROR);
-    }
+  async getPins() {
+    return (await this.getState())?.pins ?? {};
   }
 }

@@ -176,4 +176,15 @@ describe('backup restore commit protection', () => {
     expect((await snippets.getAll())[0]).toMatchObject({ caption: 'Keep this local edit' });
     expect(await mediaHash(assets.records.get(original.assetId)!.original)).toBe(original.assetId);
   });
+  it('maps portable pins onto new identities and keeps existing pins when conflicts are skipped', async () => {
+    await snippets.save([text]);
+    Object.assign(snippets, { getPins: async () => ({ saved: 123 }) });
+    const incoming: PreparedBackup = { format: 'zip', snippets: [{ ...text, id: 'remote', content: 'Imported' }, { ...text, id: 'new', trigger: '/new' }], assets: [], pins: { remote: 9, new: 10 } };
+    const save = vi.spyOn(snippets, 'save');
+    await service.apply(incoming, await service.preview(incoming));
+    const added = (await snippets.getAll()).find(snippet => snippet.trigger === '/new')!;
+    expect(save).toHaveBeenLastCalledWith(expect.any(Array), { reason: 'imported', pins: { saved: 123, [added.id]: 10 } });
+    await service.apply(incoming, await service.preview(incoming), true);
+    expect(save).toHaveBeenLastCalledWith(expect.any(Array), { reason: 'imported', pins: expect.objectContaining({ saved: 9 }) });
+  });
 });

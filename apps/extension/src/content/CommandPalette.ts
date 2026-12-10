@@ -135,7 +135,7 @@ export class CommandPalette {
         end = start;
       }
 
-      void expandSnippet(adapter, snippet, start, end, () => !isCurrentSiteBlacklisted() && !!el?.isConnected && isSnippetCurrent(snippet), copyOnly);
+      void expandSnippet(adapter, snippet, start, end, () => !isCurrentSiteBlacklisted() && !!el?.isConnected && isSnippetCurrent(snippet), copyOnly, { source: 'website', identity: snippet });
     }
   }
 

@@ -1,10 +1,5 @@
-import {
-  test,
-  expect,
-  createSnippet,
-  openExtensionWindow,
-  waitForExtension,
-} from './fixtures';
+import { upgradeFixtureLibrary } from './library-fixture';
+import { test, expect, createSnippet, openExtensionWindow, waitForExtension } from './fixtures';
 
 test.beforeEach(async ({ extensionWorker }) => {
   // Seed only test data through the real extension storage API. The tests below
@@ -38,6 +33,7 @@ test.beforeEach(async ({ extensionWorker }) => {
       ],
     });
   });
+  await upgradeFixtureLibrary(extensionWorker);
 });
 
 test('creates a snippet in the installed popup, persists it, and expands typed text', async ({
@@ -68,12 +64,10 @@ for (const label of ['Text input', 'Multiline input']) {
     await input.press('Control+Space');
     await expect(input).toHaveValue('Hello test@example.com world');
     expect(
-      await input.evaluate(
-        (element: HTMLInputElement | HTMLTextAreaElement) => [
-          element.selectionStart,
-          element.selectionEnd,
-        ]
-      )
+      await input.evaluate((element: HTMLInputElement | HTMLTextAreaElement) => [
+        element.selectionStart,
+        element.selectionEnd,
+      ])
     ).toEqual([22, 22]);
     await input.pressSequentially('!');
     await expect(input).toHaveValue('Hello test@example.com! world');
@@ -101,11 +95,7 @@ test('leaves password fields unchanged and does not count an expansion', async (
   await password.pressSequentially('/email');
   await password.press('Control+Space');
   await expect(password).toHaveValue('/email');
-  expect(
-    await password.evaluate(
-      (element: HTMLInputElement) => element.selectionStart
-    )
-  ).toBe(6);
+  expect(await password.evaluate((element: HTMLInputElement) => element.selectionStart)).toBe(6);
   const { fillin_stats } = await extensionWorker.evaluate(() =>
     chrome.storage.local.get('fillin_stats')
   );
@@ -146,11 +136,7 @@ test('preserves simultaneous saves from two real extension windows', async ({
   extensionId,
   popup,
 }) => {
-  const other = await openExtensionWindow(
-    context,
-    extensionWorker,
-    extensionId
-  );
+  const other = await openExtensionWindow(context, extensionWorker, extensionId);
   await Promise.all([
     createSnippet(popup, 'first', 'First window'),
     createSnippet(other, 'second', 'Second window'),
@@ -160,7 +146,7 @@ test('preserves simultaneous saves from two real extension windows', async ({
       const { fillin_snippets } = await extensionWorker.evaluate(() =>
         chrome.storage.local.get('fillin_snippets')
       );
-      return fillin_snippets
+      return (fillin_snippets.snippets ?? fillin_snippets)
         .map((snippet: { trigger: string }) => snippet.trigger)
         .sort();
     })
@@ -179,26 +165,17 @@ test('keeps statistics from expansions on different website origins', async ({
   extensionWorker,
 }) => {
   const other = await context.newPage();
-  await Promise.all([
-    page.goto('/'),
-    other.goto(baseURL!.replace('127.0.0.1', 'localhost')),
-  ]);
+  await Promise.all([page.goto('/'), other.goto(baseURL!.replace('127.0.0.1', 'localhost'))]);
   await Promise.all([waitForExtension(page), waitForExtension(other)]);
-  const inputs = [page, other].map((tab) =>
-    tab.getByLabel('Text input', { exact: true })
-  );
+  const inputs = [page, other].map((tab) => tab.getByLabel('Text input', { exact: true }));
   await Promise.all(inputs.map((input) => input.pressSequentially('/email')));
   await Promise.all(inputs.map((input) => input.press('Control+Space')));
-  for (const input of inputs)
-    await expect(input).toHaveValue('test@example.com');
+  for (const input of inputs) await expect(input).toHaveValue('test@example.com');
   await expect
     .poll(
       async () =>
-        (
-          await extensionWorker.evaluate(() =>
-            chrome.storage.local.get('fillin_stats')
-          )
-        ).fillin_stats
+        (await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_stats')))
+          .fillin_stats
     )
     .toEqual({ keystrokesSaved: 20, expansionCount: 2 });
 });

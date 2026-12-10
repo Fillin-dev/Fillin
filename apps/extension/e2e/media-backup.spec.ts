@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { test, expect, chromium, type BrowserContext, type Page } from '@playwright/test';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -33,6 +34,7 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
         }),
       content
     );
+    await upgradeFixtureLibrary(worker);
     const id = new URL(worker.url()).host;
     const popup = await context.newPage();
     await popup.goto(`chrome-extension://${id}/src/popup/index.html`);
@@ -67,7 +69,7 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
       backup = await readFile((await download.path())!);
     const zip = new AdmZip(backup),
       manifest = JSON.parse(zip.readAsText('manifest.json'));
-    expect(manifest.formatVersion).toBe(1);
+    expect(manifest.formatVersion).toBe(2);
     expect(manifest.snippets).toHaveLength(3);
     expect(manifest.assets).toHaveLength(2);
     for (const asset of manifest.assets)
@@ -100,14 +102,18 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
     await dialog.getByRole('button', { name: 'Import backup', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('Simulated backup commit failure');
     expect(
-      (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
-        .fillin_snippets
+      ((value: any) => value?.snippets ?? value)(
+        (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+          .fillin_snippets
+      )
     ).toHaveLength(1);
     await second.popup.evaluate('window.restoreBackupWrite()');
     await dialog.getByRole('button', { name: 'Import backup', exact: true }).click();
     await expect(second.popup.getByText('/gif', { exact: true })).toBeVisible();
-    let library = (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
-      .fillin_snippets;
+    let library = ((value: any) => value?.snippets ?? value)(
+      (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+        .fillin_snippets
+    );
     expect(
       library.find((snippet: { trigger: string }) => snippet.trigger === '/email').content
     ).toBe('Keep local text');
@@ -129,20 +135,26 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
     await second.worker.evaluate(async () => {
       const { fillin_snippets } = await chrome.storage.local.get('fillin_snippets');
       await chrome.storage.local.set({
-        fillin_snippets: [
+        fillin_snippets: {
           ...fillin_snippets,
-          { id: 'extra', trigger: '/extra', content: 'New edit', createdAt: 2, updatedAt: 2 },
-        ],
+          snippets: [
+            ...(fillin_snippets.snippets ?? fillin_snippets),
+            { id: 'extra', trigger: '/extra', content: 'New edit', createdAt: 2, updatedAt: 2 },
+          ],
+        },
       });
     });
+    await upgradeFixtureLibrary(second.worker);
     await dialog.getByRole('button', { name: 'Import backup', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('library changed');
     await dialog.getByRole('button', { name: 'Review latest library' }).click();
     await dialog.getByLabel('Replace matching shortcuts').check();
     await dialog.getByRole('button', { name: 'Import backup', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    library = (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
-      .fillin_snippets;
+    library = ((value: any) => value?.snippets ?? value)(
+      (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+        .fillin_snippets
+    );
     expect(
       library.find((snippet: { trigger: string }) => snippet.trigger === '/email').content
     ).toBe('Exported text');
@@ -152,17 +164,21 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
     await second.worker.evaluate(async () => {
       const { fillin_snippets } = await chrome.storage.local.get('fillin_snippets');
       await chrome.storage.local.set({
-        fillin_snippets: fillin_snippets.map(
-          (snippet: { trigger: string; caption?: string; updatedAt: number }) =>
-            snippet.trigger === '/gif'
-              ? { ...snippet, caption: 'Keep local caption', updatedAt: snippet.updatedAt + 1 }
-              : snippet
-        ),
+        fillin_snippets: {
+          ...fillin_snippets,
+          snippets: (fillin_snippets.snippets ?? fillin_snippets).map(
+            (snippet: { trigger: string; caption?: string; updatedAt: number }) =>
+              snippet.trigger === '/gif'
+                ? { ...snippet, caption: 'Keep local caption', updatedAt: snippet.updatedAt + 1 }
+                : snippet
+          ),
+        },
       });
     });
+    await upgradeFixtureLibrary(second.worker);
     await second.popup.evaluate(async (assetId) => {
       await new Promise<void>((resolve, reject) => {
-        const request = indexedDB.open('fillin-media-v1', 1);
+        const request = indexedDB.open('fillin-media-v1', 2);
         request.onsuccess = () => {
           const db = request.result,
             tx = db.transaction('assets', 'readwrite'),
@@ -188,8 +204,10 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
     await expect(dialog.getByLabel('Replace matching shortcuts')).not.toBeChecked();
     await dialog.getByRole('button', { name: 'Import backup', exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    library = (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
-      .fillin_snippets;
+    library = ((value: any) => value?.snippets ?? value)(
+      (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+        .fillin_snippets
+    );
     expect(library.find((snippet: { trigger: string }) => snippet.trigger === '/gif').caption).toBe(
       'Keep local caption'
     );
@@ -211,8 +229,10 @@ test('full backup: PNG, GIF, text and captions restore into a fresh browser prof
     await expect(second.popup.getByRole('alert')).toContainText('checksum');
     expect(
       JSON.stringify(
-        (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
-          .fillin_snippets
+        ((value: any) => value?.snippets ?? value)(
+          (await second.worker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+            .fillin_snippets
+        )
       )
     ).toBe(before);
   } finally {

@@ -1,6 +1,7 @@
 import { type MediaDescriptor, mediaDescriptorSchema, assetIdSchema } from '@fillin/shared';
 import type { PreparedMedia } from '../media/prepareMedia';
 import { mediaHash } from '../media/prepareMedia';
+import { openMediaDatabase } from './mediaDatabase';
 
 export type AssetRecord = PreparedMedia & { createdAt: number };
 export type AssetLease = { id: string; assetIds: string[]; expiresAt: number };
@@ -14,7 +15,6 @@ export interface MediaAssetRepository {
   collect(referenced: string[], olderThan: number, now: number): Promise<number>;
 }
 
-const DATABASE = 'fillin-media-v1';
 const ASSETS = 'assets', LEASES = 'leases';
 const storageError = () => new Error('Could not access saved media. Your snippets have not been changed. Try again.');
 
@@ -32,24 +32,7 @@ function assetRecord(value: unknown): AssetRecord {
 /** Internal store. Mutations and lease acquisition must use the library lock. */
 export class IndexedDbMediaAssetRepository implements MediaAssetRepository {
   private async open(): Promise<IDBDatabase> {
-    if (typeof indexedDB === 'undefined') throw storageError();
-    return new Promise((resolve, reject) => {
-      let settled = false;
-      const fail = () => { settled = true; clearTimeout(timer); reject(storageError()); };
-      const timer = setTimeout(fail, 10_000);
-      const request = indexedDB.open(DATABASE, 1);
-      request.onupgradeneeded = () => {
-        if (settled) { request.transaction?.abort(); return; }
-        request.result.createObjectStore(ASSETS, { keyPath: 'assetId' });
-        request.result.createObjectStore(LEASES, { keyPath: 'id' });
-      };
-      request.onblocked = request.onerror = fail;
-      request.onsuccess = () => {
-        clearTimeout(timer);
-        if (settled) { request.result.close(); return; }
-        settled = true; request.result.onversionchange = () => request.result.close(); resolve(request.result);
-      };
-    });
+    return openMediaDatabase();
   }
 
   private async transaction<T>(stores: string[], mode: IDBTransactionMode, enqueue: (tx: IDBTransaction, result: (value: T) => void) => void): Promise<T> {

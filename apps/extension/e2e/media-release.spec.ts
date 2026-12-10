@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, waitForExtension } from './fixtures';
 import path from 'node:path';
@@ -17,6 +18,7 @@ test.beforeEach(async ({ context, extensionWorker, extensionId }) => {
       ],
     })
   );
+  await upgradeFixtureLibrary(extensionWorker);
   const editor = await context.newPage();
   await editor.goto(`chrome-extension://${extensionId}/src/media/editor/index.html`);
   await editor.getByLabel('Shortcut', { exact: true }).fill('/setup');
