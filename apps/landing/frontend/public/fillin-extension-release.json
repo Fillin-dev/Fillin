@@ -1,20 +1,20 @@
 {
-  "version": "0.3.0",
+  "version": "0.3.1",
   "archive": "fillin-extension.zip",
-  "sha256": "dfed1f1a57f49564edee9e0c1e9bfda7b53041ddde1ba26369479b3d46fb5177",
-  "size": 270662,
+  "sha256": "daa403c6785855b07479362546c505c2d80a976d9892174a4dfde3a67301e0cc",
+  "size": 271109,
   "files": {
     "RecentService.js": "8b85a7b6fc8231586871e9b2f4011d164c2c8daf0fa4ee1dd77bd211a948d87d",
     "assets/backup.worker-DOKru2hD.js": "c79583d324d38e68ba50d01fdd80c6616198b6d972d9b68aa437d10a24222543",
     "assets/prepareMedia.worker-CSwyOBxd.js": "ecb867bf417bddebb64be064dc72e1c8837ed097bd3acc4903cffbac6ab97609",
     "background.js": "eed43b332c764e29bbd417cd86e9118d72f2f2775e4d32fe29d396091e1fc08e",
-    "content.js": "a29606b63dc74acb5cda8293f6ed350a86de0ef91d7baaf748c9fb26e59e18cb",
+    "content.js": "09f78ac5d333a7dbfc73e0933b837a466f1c82de082cb6b55121bb95c0b35170",
     "global.css": "015f2014844f5a3e2b906032b1d61439f5140357950344c6bdc39413f7ab2cc4",
     "global.js": "4707b41c053b41cd7580b38e185c2aff98c6394d17b30b0682bd188d521a9047",
     "icon128.png": "f75f79e53b3dcb61c32e505ab6aaf75d0c54d00c773f21a6edf5af65fd8c6cac",
     "icon16.png": "8930d3db6bccc346745b04ee1e10f5e2e7d987f2d8414874bbfcc82872b9f4a8",
     "icon48.png": "4d2d144c8c1d65e48fde55cb8981d3ca43476fa3b7c32606e326f503bb51fce7",
-    "manifest.json": "b16d65abd8971c7c972ff611ffbe246a41056333e8b7c9a60bf3c107884eb6c6",
+    "manifest.json": "9ee7891268ecf6d4924bf94216710b11c06a87921fa5dd7a99f7455edd396835",
     "mediaEditor.css": "085b7706779a0b57313733736a8bdc0e9f74c0920a4a52071a0ff62043824f0d",
     "mediaEditor.js": "7ced3ddddeedc6a6a0810f5c98ae1cb0dc30660aec4e31c341a7d8a12ecd5de9",
     "openRecovery.js": "af1ad3647d1cd979bc5826935961fc91d7732dd0b2cab21a8aab5fb7fcec9e74",
@@ -27,5 +27,5 @@
     "src/popup/index.html": "77d158208b41b086022ff68be7a2d114c6d25bb6a00328117d8710c38169aa56",
     "src/recovery/index.html": "47edb6a9d9dd4f2ae553caa1b33dcbf17ff64741aa5c9a887e9651c74eead443"
   },
-  "notes": "- Add editable duplicate drafts, pins and a Recent view based only on confirmed website insertions. Keep practice, preview, copy and download actions out of usage activity.\n- Add ten-second deletion undo, Recently deleted and local edit history with preview and restore. Protect newer edits and trigger conflicts across simultaneous windows.\n- Add explicit recovery-storage upgrade with a backup option, validated journaled writes, interrupted-write recovery, bounded retention and safe original-media cleanup.\n- Include current snippets, pins and original media in full ZIP backups; local history and trash remain on the device and are excluded from backups.\n- Replace direct Gmail text-node mutation with native browser editing for the observed English Message Body editor, with browser-tested undo/redo and protected-field exclusions. Live Gmail persistence and delivery remain a separate verification requirement; direct Gmail media insertion remains unavailable.\n- Preserve the latest image/GIF homepage guidance, improve compatibility documentation, and expand installed-browser recovery, accessibility and migration regression checks."
+  "notes": "- Add bounded, compose-specific keyboard undo/redo routing for an unchanged Gmail expansion, using browser history before the host shortcut handler. Preserve ordinary typing and other compose windows; verify the resulting markup and refuse an unrelated browser history entry. This candidate still requires signed-in Gmail re-verification.\n- Stop the horse video when reduced-motion or visibility policy changes during a pending playback request, including late play events."
 }

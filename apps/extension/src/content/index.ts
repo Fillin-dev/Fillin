@@ -1,5 +1,6 @@
 import { detectTrigger, Snippet } from '@fillin/shared';
 import { AdapterFactory } from './adapters/AdapterFactory';
+import { clearGmailUndo } from './adapters/GmailAdapter';
 import { GoogleDocsAdapter } from './adapters/GoogleDocsAdapter';
 import { expandSnippet } from './expansion/ExpansionCoordinator';
 import { commandPalette } from './CommandPalette';
@@ -24,6 +25,7 @@ export function isSnippetCurrent(snippet: Snippet): boolean {
 }
 
 export function updateBlacklistCache(domains: string[]) {
+  clearGmailUndo();
   suggestions?.close();
   blacklistedDomainsCache = (domains || []).map((d) => d.toLowerCase().replace(/^www\./, ''));
   cancelTemplateDialog();

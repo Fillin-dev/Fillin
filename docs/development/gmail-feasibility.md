@@ -1,6 +1,6 @@
 # Phase 4 — Gmail feasibility
 
-Status: the user authorised fixing Gmail undo and completing media verification. A dedicated native-editing handler is implemented locally and passes isolated undo/redo checks; live confirmation awaits reloading that build. Media samples are prepared, with draft persistence and user-sent delivery checks still pending. Template and cursor-marker testing were explicitly excluded by the user. This is not a claim that the full Gmail capability matrix is verified.
+Status: December 10 live verification of the 0.3.0 candidate still failed keyboard undo despite passing local browser contracts. A further 0.3.1 candidate routes only an exact most-recent expansion to native browser history before the host keyboard handler; its host-handler reproduction passes locally, but it needs a new live reload/retest. Media persistence and user-sent delivery remain pending. Template and cursor-marker testing were explicitly excluded by the user. No production release is authorised by these test results alone.
 
 Prepared November 20, 2026. The local Gmail text handler changed; manifest permissions, release version and website download remain unchanged.
 
@@ -10,6 +10,7 @@ Prepared November 20, 2026. The local Gmail text handler changed; manifest permi
 - Plain text uses the browser's `insertText` editing operation, requires an observed browser input event, verifies resulting characters and retains the selected compose root. It performs no direct text-node mutation or synthetic input dispatch. Local checks cover one-step undo/redo, formatting, multiline text, separate compose roots and an empty-body palette insertion.
 - HTML and arbitrary cursor-marker placement are not enabled by this handler. Template cursor placement retains an explicit copy fallback. Other locales and modes are not inferred from the observed English body label.
 - The previous generic handler directly mutated the text node and dispatched input; the live failure recorded below belongs to that baseline, before this fix. A command return value or visible DOM alone remains insufficient evidence of Gmail persistence or delivery.
+- The 0.3.0 native insertion candidate also failed live undo. The 0.3.1 keyboard-routing candidate keeps one bounded, transient markup pair per live compose, never persists or transmits draft text, checks the exact current markup and target, and clears candidates on site-policy changes. It attempts only browser undo/redo and verifies the result; it never reconstructs the draft using direct DOM writes. Gmail's toolbar history is outside this keyboard-only candidate's verified scope.
 - Website media previews explicitly keep `google.com` and its subdomains on manual copy/download fallbacks. Direct Gmail media insertion remains disabled. PNG/JPEG copying and GIF still-copy/original-download choices must be evaluated separately from direct insertion.
 - The broad Gmail/Notion promises in the root and product READMEs have been corrected. The new body selector is deliberately limited to the observed English Gmail compose; no direct media capability is registered.
 
@@ -69,7 +70,7 @@ The test-only JSON at `/private/tmp/fillin-gmail-test-snippets.json` contains fi
 | --- | --- | --- |
 | Plain text insertion/caret | Passed for one simple flat-text path | Broader compose/reply, formatting and boundary coverage still required |
 | Plain text draft reopen/reload | Passed for the synthetic sample | No delivery claim; native undo still fails |
-| Native expansion undo | Failed: left the first character rather than restoring the trigger | A different insertion path and live re-verification are required |
+| Native expansion undo | Failed in both baseline and the live 0.3.0 native-insertion candidate: left the first character | 0.3.1 keyboard-routing candidate needs a fresh live test; local contracts alone do not establish Gmail behavior |
 | Multiline text | Not tested live | Trigger-only replacement, native undo, formatting and persistence |
 | Fill-in fields and cursor | Not tested | Repeated fields once, literal answers, reliable caret and stale-root rejection |
 | PNG/JPEG plus caption | Not tested | Gmail-ingested bytes, persisted draft, explicit confirmation and received result |
@@ -83,6 +84,10 @@ The test-only JSON at `/private/tmp/fillin-gmail-test-snippets.json` contains fi
 Keep current media fallbacks and make no new Gmail claim while the matrix is incomplete. If dependable direct ingestion needs private APIs, a backend, OAuth or new Chrome permissions, report that finding and request a scope decision before phase 5. Verified assisted paste or attachment may be useful, but must be labelled accurately and cannot be counted as direct insertion.
 
 ## Synthetic media verification pack
+
+December 10 live session: the reloaded extension showed the recovery-storage upgrade screen and only the two pre-existing shortcuts; the synthetic pack was not present in the active library. A current full backup download was confirmed on disk before recovery storage was explicitly enabled. Existing records were retained. The automated import could not open its file picker, and a request to open the extension workspace in a browser tab was rejected by the browser URL policy. No alternate navigation or settings workaround was used. The user must finish the import through the popup. No recipient was entered, no private media was selected and no message was sent.
+
+The existing harmless plain-text shortcut expanded between `Before ` and ` after`. Cmd+Z left `B`, and Gmail's Cmd+Y restored the expanded text. These observations belong to 0.3.0, before the keyboard-routing candidate. A synthetic local fixture now reproduces a host keyboard undo handler independently of browser editing history; the 0.3.1 candidate passes that check, including Cmd/Ctrl+Y redo and allowing the host to own undo after further typing.
 
 Local validation: workspace typechecks, the extension production build and 309 extension unit checks passed. The installed-browser regression run passed 141 checks and timed out in the new empty-compose test setup because an open palette intercepted its editor click. Setup now explicitly closes the palette through its input and waits for closure; all four Gmail contracts then passed three consecutive runs (12 checks). The synthetic media pack check also passed. These are disposable-browser results, not signed-in Gmail verification.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1] - 2026-12-10
+
+- Add bounded, compose-specific keyboard undo/redo routing for an unchanged Gmail expansion, using browser history before the host shortcut handler. Preserve ordinary typing and other compose windows; verify the resulting markup and refuse an unrelated browser history entry. This candidate still requires signed-in Gmail re-verification.
+- Stop the horse video when reduced-motion or visibility policy changes during a pending playback request, including late play events.
+
 ## [0.3.0] - 2026-12-10
 
 - Add editable duplicate drafts, pins and a Recent view based only on confirmed website insertions. Keep practice, preview, copy and download actions out of usage activity.

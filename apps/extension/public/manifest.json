@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fillin",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Fill in your own blanks. Local text, image and GIF shortcuts with portable backups.",
   "action": {
     "default_popup": "src/popup/index.html",
