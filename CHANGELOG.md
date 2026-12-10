@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-10
+
+- Add editable duplicate drafts, pins and a Recent view based only on confirmed website insertions. Keep practice, preview, copy and download actions out of usage activity.
+- Add ten-second deletion undo, Recently deleted and local edit history with preview and restore. Protect newer edits and trigger conflicts across simultaneous windows.
+- Add explicit recovery-storage upgrade with a backup option, validated journaled writes, interrupted-write recovery, bounded retention and safe original-media cleanup.
+- Include current snippets, pins and original media in full ZIP backups; local history and trash remain on the device and are excluded from backups.
+- Replace direct Gmail text-node mutation with native browser editing for the observed English Message Body editor, with browser-tested undo/redo and protected-field exclusions. Live Gmail persistence and delivery remain a separate verification requirement; direct Gmail media insertion remains unavailable.
+- Preserve the latest image/GIF homepage guidance, improve compatibility documentation, and expand installed-browser recovery, accessibility and migration regression checks.
+
 ## [0.2.0] - 2026-11-12
 
 - Add local visual snippets for PNG, JPEG and GIF originals, with shortcuts, tags, literal captions, image descriptions and searchable static thumbnails.

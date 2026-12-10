@@ -31,6 +31,7 @@ Type `/email` to insert your email address, or save a screenshot as `/setup` and
 
 ##  Key Features
 
+- **Daily library controls and recovery (0.3.0)**: Duplicate snippets, pin favourites, find recent confirmed insertions, undo deletion, and review local edit history or Recently deleted. Existing libraries require an explicit recovery-storage upgrade; export a backup first. Full backups include current snippets, pins and original media, but exclude history and trash. See [daily use and recovery](docs/product/daily-use-and-recovery.md).
 -  **Text Expansion**: Type a text trigger (e.g. `/email`) and hit `Ctrl + Space` to expand it inline.
 -  **Visual Snippets (0.2.0)**: Save local PNG, JPEG and GIF files with shortcuts, tags, captions and image descriptions. Try them in practice, preview before inserting into native rich-text fields, or explicitly copy/download for other editors. GIF originals retain animation. See [the visual-snippet guide](docs/product/visual-snippets.md) for supported destinations and limits.
 -  **Fill-In Templates (0.1.0)**: Enable **Use template values** for a plain-text snippet such as `Hi {{name}}, thanks for contacting {{company}}.` Expanding asks for each field once, previews the finished message, and inserts it after confirmation. Answers are not saved. Repeated names share one value; `{{date}}`, `{{time}}`, and `{{datetime}}` remain automatic. See [template usage and limits](docs/development/template-fields.md).

@@ -14,3 +14,5 @@ Managed editors such as Gmail and Notion require application-specific persistenc
 - **Keep a local backup:** Use a full ZIP backup to preserve original media. JSON backups are for text only.
 
 Read the [image and GIF guide](visual-snippets.md) for setup, supported editors, and limits.
+
+Read [daily use and recovery](daily-use-and-recovery.md) for duplication, pins, recent snippets, deletion undo, edit history and backup limits in 0.3.0.
