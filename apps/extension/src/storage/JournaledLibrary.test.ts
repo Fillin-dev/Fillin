@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  initialLibrary,
   libraryEnvelopeSchema,
   RECOVERY_LIMITS,
   type RecoveryState,

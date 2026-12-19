@@ -78,13 +78,13 @@ export const InstallPage = () => {
                 Load the Unpacked Extension
               </h3>
               <p className="text-gray-600 dark:text-gray-300 mb-4">
-                Click the <strong>"Load unpacked"</strong> button that appears in the top left.
+                Click the <strong>&quot;Load unpacked&quot;</strong> button that appears in the top left.
                 Select the unzipped folder from Step 1.
               </p>
               <div className="bg-gray-900 text-white p-4 rounded-xl flex items-center gap-4">
                 <Puzzle className="w-8 h-8 text-yellow-400" />
                 <div>
-                  <div className="font-medium">You're all set!</div>
+                  <div className="font-medium">You&apos;re all set!</div>
                   <div className="text-sm text-gray-400">
                     Pin the Fillin icon in your browser toolbar to get started.
                   </div>

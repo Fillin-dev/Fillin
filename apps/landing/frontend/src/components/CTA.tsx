@@ -7,7 +7,7 @@ export const CTA = () => (
     <h2 className="closing-title">
       Make room
       <br />
-      <span className="serif-muted">for what's next.</span>
+      <span className="serif-muted">for what&apos;s next.</span>
     </h2>
     <p className="section-description">Your go-to text, images, and GIFs, a shortcut away.</p>
     <DownloadButtons />

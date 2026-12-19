@@ -4,7 +4,6 @@ import type {
   Snippet,
   MediaSnippet,
   RecoveryState,
-  LibraryEnvelope,
 } from '@fillin/shared';
 import { JournaledLibrary } from '../storage/JournaledLibrary';
 import { IndexedDbMediaAssetRepository } from '../storage/MediaAssetRepository';
@@ -141,11 +140,8 @@ async function visual(): Promise<MediaSnippet> {
   const file = new Blob(['original image'], { type: 'image/png' });
   const prepared = await prepare(file);
   await assets.stage({ ...prepared, createdAt: 1 });
-  const {
-    original: _original,
-    thumbnail: _thumbnail,
-    ...descriptor
-  } = prepared;
+  const { assetId, mime, byteSize, width, height, frameCount } = prepared;
+  const descriptor = { assetId, mime, byteSize, width, height, frameCount };
   return {
     ...descriptor,
     kind: 'media',

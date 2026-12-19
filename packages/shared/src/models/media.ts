@@ -34,6 +34,7 @@ export type MediaMime = z.infer<typeof mediaMimeSchema>;
 export function mediaFilename(name: string, mime: MediaMime): string {
   const extension = mime === 'image/jpeg' ? 'jpg' : mime.slice(6);
   const basename = name.split(/[\\/]/).pop() || 'image';
+  // eslint-disable-next-line no-control-regex -- Strip unsafe control characters from filenames.
   const stem = basename.replace(/\.[^.]*$/, '').replace(/[\u0000-\u001f\u007f<>:"|?*]/g, '').trim().replace(/^\.+|\.+$/g, '').slice(0, 100);
   return `${stem || 'image'}.${extension}`;
 }

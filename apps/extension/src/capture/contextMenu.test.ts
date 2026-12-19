@@ -4,22 +4,23 @@ import { CAPTURE_KEY } from './CaptureDrafts';
 describe('selection context menu', () => {
   let session: Record<string, unknown>;
   let domains: unknown;
-  let api: any;
+  let api: ReturnType<typeof makeApi>;
   let capture: typeof import('./contextMenu');
   const info = { menuItemId: 'fillin-save-selection', selectionText: '<b>Keep {{date}}</b>', pageUrl: 'https://example.com/page', editable: false, frameId: 3 };
+  const makeApi = () => ({
+      runtime: { id: 'fillin', lastError: undefined as { message: string } | undefined, getURL: (path: string) => `chrome-extension://fillin/${path}`, onMessage: { addListener: vi.fn() }, onInstalled: { addListener: vi.fn<[() => void], void>() } },
+      storage: {
+        local: { get: vi.fn((key: string, respond: (result: Record<string, unknown>) => void) => respond({ [key]: domains })) },
+        session: { get: vi.fn(async () => structuredClone(session)), set: vi.fn(async (value: Record<string, unknown>) => { session = structuredClone(value); }), setAccessLevel: vi.fn(async () => {}) },
+      },
+      tabs: { sendMessage: vi.fn(async () => ({ allowed: true })), update: vi.fn(async () => {}) },
+      windows: { create: vi.fn<[{ url: string }], Promise<{ id: number; tabs: { id: number }[] }>>().mockResolvedValue({ id: 7, tabs: [{ id: 9 }] }), remove: vi.fn(async () => {}), onRemoved: { addListener: vi.fn() } },
+      contextMenus: { update: vi.fn((_id: string, _properties: object, done: () => void) => done()), create: vi.fn((_properties: object, done: () => void) => done()), onClicked: { addListener: vi.fn() } },
+    });
   beforeEach(async () => {
     vi.resetModules();
     session = {}; domains = [];
-    api = {
-      runtime: { id: 'fillin', getURL: (path: string) => `chrome-extension://fillin/${path}`, onMessage: { addListener: vi.fn() }, onInstalled: { addListener: vi.fn() } },
-      storage: {
-        local: { get: vi.fn((key, respond) => respond({ [key]: domains })) },
-        session: { get: vi.fn(async () => structuredClone(session)), set: vi.fn(async (value) => { session = structuredClone(value); }), setAccessLevel: vi.fn(async () => {}) },
-      },
-      tabs: { sendMessage: vi.fn(async () => ({ allowed: true })), update: vi.fn(async () => {}) },
-      windows: { create: vi.fn(async () => ({ id: 7, tabs: [{ id: 9 }] })), remove: vi.fn(async () => {}), onRemoved: { addListener: vi.fn() } },
-      contextMenus: { update: vi.fn((_id, _properties, done) => done()), create: vi.fn((_properties, done) => done()), onClicked: { addListener: vi.fn() } },
-    };
+    api = makeApi();
     vi.stubGlobal('chrome', api);
     capture = await import('./contextMenu');
   });
@@ -41,7 +42,7 @@ describe('selection context menu', () => {
       if (scenario === 'blocked-top') domains = ['example.com'];
       if (scenario === 'blocked-frame') { domains = ['blocked.test']; click.frameUrl = 'https://child.blocked.test'; }
       if (scenario === 'invalid-settings') domains = 'broken';
-      if (scenario === 'read-error') api.storage.local.get.mockImplementation((_key: string, respond: (r: object) => void) => {
+      if (scenario === 'read-error') api.storage.local.get.mockImplementation((_key: string, respond: (r: Record<string, unknown>) => void) => {
         api.runtime.lastError = { message: 'failed' }; respond({}); api.runtime.lastError = undefined;
       });
       if (scenario === 'changed-selection') api.tabs.sendMessage.mockResolvedValue({ allowed: false });
