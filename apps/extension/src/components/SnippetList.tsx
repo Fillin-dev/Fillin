@@ -3,7 +3,7 @@ import { Snippet } from '@fillin/shared';
 import {
   Search,
   Edit2,
-  Trash2,
+  Pin,
   Sparkles,
   Shield,
   ShieldAlert,
@@ -12,15 +12,30 @@ import {
 } from 'lucide-react';
 import { BackupControls } from './BackupControls';
 import { MediaThumbnail, MediaLibraryStatus } from './MediaThumbnail';
+import { SnippetActions } from './SnippetActions';
+import { orderLibrary } from '../services/libraryViews';
+import type { RecentItem } from '../services/RecentService';
 
 interface Props {
+  pins?: Record<string, number>;
+  recent?: RecentItem[];
+  activityLoading?: boolean;
+  pinError?: string;
+  recentError?: string;
+  onRetryActivity?: () => Promise<void>;
+  onPin?: (id: string, pinned: boolean) => Promise<void>;
+  onDuplicate?: (snippet: Snippet) => void;
+  onHistory?: (id?: string) => void;
+  onClearRecent?: () => Promise<void>;
   snippets: Snippet[];
   onEdit: (snippet: Snippet) => void;
   onDelete: (id: string) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   onLoadStarterPack?: () => Promise<void>;
-  onImport?: (data: unknown[]) => Promise<{ imported: number; updated: number; skipped: number }>;
+  onImport?: (
+    data: unknown[],
+  ) => Promise<{ imported: number; updated: number; skipped: number }>;
   onOpenBlacklistModal?: () => void;
   currentDomain?: string | null;
   isCurrentDomainBlacklisted?: boolean;
@@ -29,12 +44,18 @@ interface Props {
 }
 
 function previewText(snippet: Snippet) {
-  if (snippet.kind === 'media') return snippet.caption || snippet.originalFilename;
+  if (snippet.kind === 'media')
+    return snippet.caption || snippet.originalFilename;
   if (!snippet.isHtml) return snippet.content;
   // A detached template keeps HTML inert: previews never execute saved markup.
   const template = document.createElement('template');
-  template.innerHTML = snippet.content.replace(/<br\s*\/?>|<\/(?:div|p|li)>/gi, '\n');
-  template.content.querySelectorAll('script, style, noscript').forEach((node) => node.remove());
+  template.innerHTML = snippet.content.replace(
+    /<br\s*\/?>|<\/(?:div|p|li)>/gi,
+    '\n',
+  );
+  template.content
+    .querySelectorAll('script, style, noscript')
+    .forEach((node) => node.remove());
   return template.content.textContent?.trim() || 'Rich-text snippet';
 }
 
@@ -51,29 +72,56 @@ export function SnippetList({
   isCurrentDomainBlacklisted,
   onToggleCurrentDomain,
   onChanged,
+  pins = {},
+  recent = [],
+  activityLoading,
+  pinError,
+  recentError,
+  onRetryActivity,
+  onPin,
+  onDuplicate,
+  onHistory,
+  onClearRecent,
 }: Props) {
+  const [view, setView] = useState<'all' | 'pinned' | 'recent'>('all');
+  const scroll = useRef<HTMLDivElement>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [kind, setKind] = useState<'all' | 'text' | 'media'>('all');
-  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(
+    null,
+  );
   const [busy, setBusy] = useState(false);
   const noticeTimer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(noticeTimer.current), []);
 
-  const allTags = Array.from(new Set(snippets.flatMap((s) => s.tags || []).filter(Boolean))).sort();
-  const activeTag = selectedTag && allTags.includes(selectedTag) ? selectedTag : null;
+  const allTags = Array.from(
+    new Set(snippets.flatMap((s) => s.tags || []).filter(Boolean)),
+  ).sort();
+  const activeTag =
+    selectedTag && allTags.includes(selectedTag) ? selectedTag : null;
   const query = searchQuery.trim().toLowerCase();
-  const filtered = snippets.filter(
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0;
+  }, [query, activeTag, kind, view]);
+  const filtered = orderLibrary(
+    snippets,
+    pinError ? {} : pins,
+    recentError ? [] : recent,
+    view,
+  ).filter(
     (s) =>
-      (kind === 'all' || (kind === 'media' ? s.kind === 'media' : s.kind !== 'media')) &&
+      (kind === 'all' ||
+        (kind === 'media' ? s.kind === 'media' : s.kind !== 'media')) &&
       (!query ||
         s.trigger.toLowerCase().includes(query) ||
         s.content.toLowerCase().includes(query) ||
         (s.kind === 'media' &&
           [s.caption, s.alt, s.originalFilename].some((value) =>
-            value.toLowerCase().includes(query)
+            value.toLowerCase().includes(query),
           )) ||
         s.tags?.some((tag) => tag.toLowerCase().includes(query))) &&
-      (!activeTag || s.tags?.includes(activeTag))
+      (!activeTag || s.tags?.includes(activeTag)),
   );
 
   const showNotice = (text: string, error = false) => {
@@ -85,6 +133,23 @@ export function SnippetList({
     setSearchQuery('');
     setSelectedTag(null);
     setKind('all');
+    setView('all');
+  };
+
+  const act = async (action: () => Promise<void>) => {
+    setPinBusy(true);
+    try {
+      await action();
+    } catch (error) {
+      showNotice(
+        error instanceof Error
+          ? error.message
+          : 'Could not save this change. Try again.',
+        true,
+      );
+    } finally {
+      setPinBusy(false);
+    }
   };
 
   return (
@@ -99,7 +164,23 @@ export function SnippetList({
             </div>
           </div>
           <div className="library-tools">
-            <BackupControls snippets={snippets} onNotice={showNotice} onLegacyImport={onImport} onChanged={onChanged} />
+            {onHistory && (
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="History and recovery"
+                title="History and recovery"
+                onClick={() => onHistory()}
+              >
+                <span aria-hidden="true">↶</span>
+              </button>
+            )}
+            <BackupControls
+              snippets={snippets}
+              onNotice={showNotice}
+              onLegacyImport={onImport}
+              onChanged={onChanged}
+            />
             {onOpenBlacklistModal && (
               <button
                 className="icon-button"
@@ -108,10 +189,30 @@ export function SnippetList({
                 title="Site settings"
                 aria-label="Manage site blacklist and pause settings"
               >
-                {isCurrentDomainBlacklisted ? <ShieldAlert size={17} /> : <Shield size={17} />}
+                {isCurrentDomainBlacklisted ? (
+                  <ShieldAlert size={17} />
+                ) : (
+                  <Shield size={17} />
+                )}
               </button>
             )}
           </div>
+        </div>
+        <div className="library-views" role="group" aria-label="Library views">
+          {(['all', 'pinned', 'recent'] as const).map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              onClick={() => setView(value)}
+            >
+              {value === 'all'
+                ? 'All snippets'
+                : value === 'pinned'
+                  ? 'Pinned'
+                  : 'Recent'}
+            </button>
+          ))}
         </div>
         <div className="library-search">
           <Search size={16} aria-hidden="true" />
@@ -137,7 +238,11 @@ export function SnippetList({
           )}
         </div>
         {allTags.length > 0 && (
-          <div className="library-tags" role="group" aria-label="Filter snippets by tag">
+          <div
+            className="library-tags"
+            role="group"
+            aria-label="Filter snippets by tag"
+          >
             <button
               className="filter-tag"
               aria-pressed={!activeTag}
@@ -164,13 +269,19 @@ export function SnippetList({
             <span>
               Paused on <strong>{currentDomain}</strong>
             </span>
-            {onToggleCurrentDomain && <button onClick={onToggleCurrentDomain}>Resume</button>}
+            {onToggleCurrentDomain && (
+              <button onClick={onToggleCurrentDomain}>Resume</button>
+            )}
           </div>
         )}
       </header>
 
       {snippets.some((snippet) => snippet.kind === 'media') && (
-        <div className="media-type-filters" role="group" aria-label="Filter snippet types">
+        <div
+          className="media-type-filters"
+          role="group"
+          aria-label="Filter snippet types"
+        >
           {(['all', 'text', 'media'] as const).map((value) => (
             <button
               key={value}
@@ -178,7 +289,11 @@ export function SnippetList({
               aria-pressed={kind === value}
               onClick={() => setKind(value)}
             >
-              {value === 'all' ? 'All' : value === 'text' ? 'Text' : 'Images & GIFs'}
+              {value === 'all'
+                ? 'All'
+                : value === 'text'
+                  ? 'Text'
+                  : 'Images & GIFs'}
             </button>
           ))}
         </div>
@@ -199,26 +314,95 @@ export function SnippetList({
           </button>
         </div>
       )}
+      {(pinError || (view === 'recent' && recentError)) && (
+        <div className="popup-notice is-error" role="alert">
+          <span>{pinError || recentError}</span>
+          <button type="button" onClick={() => void onRetryActivity?.()}>
+            Retry
+          </button>
+        </div>
+      )}
+      {view === 'recent' && (
+        <div className="recent-guidance">
+          <span>
+            Latest 20 inserted snippets. Activity stays on this device.
+          </span>
+          <button
+            type="button"
+            disabled={
+              pinBusy || activityLoading || !!recentError || !recent.length
+            }
+            onClick={() => onClearRecent && void act(onClearRecent)}
+          >
+            Clear recent activity
+          </button>
+        </div>
+      )}
+      {filtered.length > 0 && (query || activeTag || kind !== 'all') && (
+        <button
+          className="clear-library-filters"
+          type="button"
+          onClick={clearFilters}
+        >
+          Clear filters
+        </button>
+      )}
       <div className="library-caption">
-        <h1>{query || activeTag || kind !== 'all' ? 'Filtered library' : 'Your library'}</h1>
+        <h1>
+          {view === 'recent'
+            ? 'Recently inserted'
+            : view === 'pinned'
+              ? 'Pinned snippets'
+              : query || activeTag || kind !== 'all'
+                ? 'Filtered library'
+                : 'Your library'}
+        </h1>
         <span>
           {filtered.length}
-          {filtered.length !== snippets.length ? ' of ' + snippets.length : ''} snippet
+          {filtered.length !== snippets.length
+            ? ' of ' + snippets.length
+            : ''}{' '}
+          snippet
           {snippets.length === 1 ? '' : 's'}
         </span>
       </div>
-      <div className="library-scroll">
+      <div className="library-scroll" ref={scroll}>
         <MediaLibraryStatus snippets={snippets} />
-        {filtered.length === 0 ? (
+        {activityLoading && view !== 'all' ? (
+          <p className="recent-guidance" role="status">
+            Loading activity…
+          </p>
+        ) : (view === 'recent' && recentError) ||
+          (view === 'pinned' && pinError) ? null : filtered.length === 0 ? (
           <div className="library-empty">
             <div className="empty-icon">
-              {snippets.length ? <SlidersHorizontal size={23} /> : <Sparkles size={23} />}
+              {snippets.length ? (
+                <SlidersHorizontal size={23} />
+              ) : (
+                <Sparkles size={23} />
+              )}
             </div>
-            <h2>{snippets.length ? 'No results' : 'No snippets yet'}</h2>
+            <h2>
+              {query || activeTag || kind !== 'all'
+                ? 'No results'
+                : view === 'recent'
+                  ? 'No recent insertions'
+                  : view === 'pinned'
+                    ? 'Nothing pinned yet'
+                    : snippets.length
+                      ? 'No results'
+                      : 'No snippets yet'}
+            </h2>
             <p>
-              {snippets.length
+              {query || activeTag || kind !== 'all'
                 ? 'Try a different search or clear your filters.'
-                : 'Save something you type often, or begin with a few ready-made shortcuts.'}
+                : view === 'recent'
+                  ? 'Insert a saved snippet on a website to find it here. Practice, copying and downloads do not count.'
+                  : view === 'pinned'
+                    ? 'Pin a shortcut from All snippets to keep it close.'
+                    : snippets.length
+                      ? 'Try a different search or clear your filters.'
+                      : 'Save something you type often, or begin with a few ready-made shortcuts.'}
             </p>
             {snippets.length ? (
               <button className="popup-secondary" onClick={clearFilters}>
@@ -238,7 +422,7 @@ export function SnippetList({
                         err instanceof Error
                           ? err.message
                           : 'Could not load starter snippets. Try again.',
-                        true
+                        true,
                       );
                     } finally {
                       setBusy(false);
@@ -264,6 +448,29 @@ export function SnippetList({
                     {snippet.trigger}
                   </button>
                   <div className="snippet-actions">
+                    {onPin && (
+                      <button
+                        type="button"
+                        className="icon-button pin-button"
+                        aria-label={`${Object.hasOwn(pins, snippet.id) ? 'Unpin' : 'Pin'} ${snippet.trigger}`}
+                        aria-pressed={
+                          !pinError && Object.hasOwn(pins, snippet.id)
+                        }
+                        title={
+                          Object.hasOwn(pins, snippet.id)
+                            ? 'Unpin snippet'
+                            : 'Pin snippet'
+                        }
+                        disabled={pinBusy || activityLoading || !!pinError}
+                        onClick={() =>
+                          void act(() =>
+                            onPin(snippet.id, !Object.hasOwn(pins, snippet.id)),
+                          )
+                        }
+                      >
+                        <Pin size={14} />
+                      </button>
+                    )}
                     <button
                       className="icon-button"
                       onClick={() => onEdit(snippet)}
@@ -272,14 +479,14 @@ export function SnippetList({
                     >
                       <Edit2 size={14} />
                     </button>
-                    <button
-                      className="icon-button danger-icon"
-                      onClick={() => onDelete(snippet.id)}
-                      title="Delete snippet"
-                      aria-label="Delete snippet"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <SnippetActions
+                      trigger={snippet.trigger}
+                      duplicate={() => onDuplicate?.(snippet)}
+                      history={
+                        onHistory ? () => onHistory(snippet.id) : undefined
+                      }
+                      remove={() => onDelete(snippet.id)}
+                    />
                   </div>
                 </div>
                 {snippet.kind === 'media' ? (
@@ -298,7 +505,9 @@ export function SnippetList({
                 )}
                 {snippet.isHtml || snippet.tags?.length ? (
                   <div className="snippet-metadata">
-                    {snippet.isHtml && <span className="rich-text-badge">Rich text</span>}
+                    {snippet.isHtml && (
+                      <span className="rich-text-badge">Rich text</span>
+                    )}
                     {snippet.tags?.map((tag) => (
                       <span className="snippet-tag" title={'#' + tag} key={tag}>
                         #{tag}

@@ -4,14 +4,19 @@ import { SnippetService } from '../src/services/SnippetService';
 import { ChromeStorageRepository } from '../src/storage/ChromeStorageRepository';
 import { IndexedDbMediaAssetRepository } from '../src/storage/MediaAssetRepository';
 import { prepareMedia, mediaHash } from '../src/media/prepareMedia';
+import { IndexedDbRecoveryStore } from '../src/storage/RecoveryStore';
+import { RecentService } from '../src/services/RecentService';
+import { RecoveryService } from '../src/recovery/RecoveryService';
+import { createGmailTestPack } from './gmail-test-pack';
 
-const snippets = new ChromeStorageRepository();
-const assets = new IndexedDbMediaAssetRepository();
 let now = Date.now();
+const recovery = new IndexedDbRecoveryStore();
+const snippets = new ChromeStorageRepository(recovery, () => now);
+const assets = new IndexedDbMediaAssetRepository();
 Object.assign(globalThis, {
   foundation: {
-    snippets, assets, media: new MediaSnippetService(snippets, assets, () => now), text: new SnippetService(snippets),
-    prepareMedia, mediaHash, setNow: (value: number) => { now = value; },
+    snippets, assets, recovery, recoveryActions: new RecoveryService(snippets, assets, () => now), recent: new RecentService(true, snippets, () => now), media: new MediaSnippetService(snippets, assets, () => now), text: new SnippetService(snippets),
+    prepareMedia, mediaHash, createGmailTestPack, setNow: (value: number) => { now = value; },
     async file(format: string) {
       if (format === 'gif') {
         const hex = '47494638396101000100800000ff00000000ff21ff0b4e45545343415045322e30030100000021f904000a0000002c000000000100010000020244010021f904000a0000002c00000000010001000002024c01003b';

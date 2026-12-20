@@ -58,6 +58,7 @@ export const mediaSnippetSchema = z.object({
   mediaVersion: z.literal(1),
   // Empty compatibility field; media is never passed to text expansion.
   content: z.literal(''),
+  // eslint-disable-next-line no-control-regex -- Reject unsafe control characters in filenames.
   originalFilename: z.string().min(1).max(110).regex(/^[^\\/\u0000-\u001f\u007f<>:"|?*]+$/),
   caption: z.string().max(MEDIA_LIMITS.caption),
   alt: z.string().max(MEDIA_LIMITS.alt),

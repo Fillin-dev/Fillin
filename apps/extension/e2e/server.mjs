@@ -1,4 +1,7 @@
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+
+const managedFixture = readFileSync(new URL('./managed-editor-feasibility.html', import.meta.url), 'utf8');
 
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Fillin browser test</title></head>
@@ -24,7 +27,7 @@ const server = createServer((request, response) => {
     'Content-Type',
     request.url === '/health' ? 'text/plain' : 'text/html'
   );
-  response.end(request.url === '/health' ? 'ok' : html);
+  response.end(request.url === '/health' ? 'ok' : request.url === '/managed-editor-feasibility' ? managedFixture : html);
 });
 server.listen(Number(process.env.FILLIN_E2E_PORT || 4177), '127.0.0.1');
 process.on('SIGTERM', () => server.close());

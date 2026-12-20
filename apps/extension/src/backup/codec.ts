@@ -14,6 +14,7 @@ export type PreparedBackup = {
   snippets: Snippet[];
   assets: PreparedMedia[];
   format: 'zip' | 'json';
+  pins?: Record<string, number>;
 };
 const descriptorsEqual = (a: PreparedMedia, b: BackupManifest['assets'][number]) =>
   ['assetId', 'mime', 'byteSize', 'width', 'height', 'frameCount'].every(
@@ -57,15 +58,16 @@ export async function decodeBackup(file: Blob): Promise<PreparedBackup> {
       throw new Error('A backup image failed its checksum or dimensions check.');
     assets.push(asset);
   }
-  return { snippets, assets, format: 'zip' };
+  return { snippets, assets, format: 'zip', ...(manifest.data.pins ? { pins: manifest.data.pins } : {}) };
 }
 
-export async function encodeBackup(snippets: Snippet[], assets: PreparedMedia[]): Promise<Blob> {
+export async function encodeBackup(snippets: Snippet[], assets: PreparedMedia[], pins: Record<string, number> = {}): Promise<Blob> {
   if (!snippets.length) throw new Error('No snippets to export.');
   const manifest = backupManifestSchema.parse({
     format: 'fillin-backup',
-    formatVersion: 1,
-    minReaderVersion: 1,
+    formatVersion: 2,
+    minReaderVersion: 2,
+    pins,
     exportedAt: Date.now(),
     snippets,
     assets: assets.map((asset) => ({

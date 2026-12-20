@@ -8,7 +8,8 @@ export default defineConfig({
       input: {
         popup: 'src/popup/index.html',
         background: 'src/background/index.ts',
-        mediaEditor: 'src/media/editor/index.html'
+        mediaEditor: 'src/media/editor/index.html',
+        recovery: 'src/recovery/index.html'
       },
       output: {
         entryFileNames: '[name].js',

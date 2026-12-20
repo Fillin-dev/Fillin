@@ -44,6 +44,7 @@ export class BackupService {
         );
       const incoming = validateSnippetLibrary(backup.snippets);
       const next = new Map(current.map((snippet) => [snippet.trigger, snippet]));
+      const pins = { ...((await this.snippets.getPins?.()) ?? {}) };
       const required = new Set<string>();
       let imported = 0,
         updated = 0,
@@ -55,6 +56,10 @@ export class BackupService {
           continue;
         }
         const id = previous?.id ?? crypto.randomUUID();
+        if (backup.pins !== undefined) {
+          delete pins[id];
+          if (Object.hasOwn(backup.pins, snippet.id)) pins[id] = backup.pins[snippet.id];
+        }
         next.set(snippet.trigger, {
           ...snippet,
           id,
@@ -131,16 +136,19 @@ export class BackupService {
         } else await this.assets.stage(record);
       }
       check();
-      if (imported || updated) await this.snippets.save(library);
+      if (imported || updated) await this.snippets.save(library, { reason: 'imported', pins });
       return { imported, updated, skipped };
     }, true);
   }
   async snapshot<T>(
     write: (
       snippets: Snippet[],
-      assets: Map<string, import('../storage/MediaAssetRepository').AssetRecord>
+      assets: Map<string, import('../storage/MediaAssetRepository').AssetRecord>,
+      pins: Record<string, number>
     ) => Promise<T>
   ) {
-    return this.media.withSnapshot((snapshot) => write(snapshot.snippets, snapshot.assets));
+    return this.media.withSnapshot((snapshot) =>
+      write(snapshot.snippets, snapshot.assets, snapshot.pins)
+    );
   }
 }

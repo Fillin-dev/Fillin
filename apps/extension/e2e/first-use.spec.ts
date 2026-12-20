@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { readFile } from 'node:fs/promises';
 import { test, expect, openExtensionWindow, waitForExtension } from './fixtures';
 
@@ -5,7 +6,12 @@ test.beforeEach(async ({ extensionWorker }) => {
   await extensionWorker.evaluate(() => chrome.storage.local.clear());
 });
 
-test('guides a new user through a saved shortcut, practice, and a restorable backup', async ({ context, extensionWorker, extensionId, page }, testInfo) => {
+test('guides a new user through a saved shortcut, practice, and a restorable backup', async ({
+  context,
+  extensionWorker,
+  extensionId,
+  page,
+}, testInfo) => {
   const popup = await openExtensionWindow(context, extensionWorker, extensionId, 'Save shortcut');
   await popup.locator('body').screenshot({ path: testInfo.outputPath('create.png') });
   await popup.getByLabel('Shortcut', { exact: true }).fill('email');
@@ -31,11 +37,16 @@ test('guides a new user through a saved shortcut, practice, and a restorable bac
   const backup = await downloaded;
   await popup.locator('body').screenshot({ path: testInfo.outputPath('backup.png') });
   expect(backup.suggestedFilename()).toMatch(/^fillin-snippets-\d{4}-\d{2}-\d{2}\.json$/);
-  const saved = (await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_snippets'))).fillin_snippets;
+  const saved = ((value: any) => value?.snippets ?? value)(
+    (await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+      .fillin_snippets
+  );
   expect(JSON.parse(await readFile((await backup.path())!, 'utf8'))).toEqual(saved);
   expect(saved).toHaveLength(1);
   expect(saved[0]).toMatchObject({ trigger: '/email', content: 'hello@example.com' });
-  expect((await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_stats'))).fillin_stats).toBeUndefined();
+  expect(
+    (await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_stats'))).fillin_stats
+  ).toBeUndefined();
 
   await popup.getByRole('button', { name: 'Finish setup' }).click();
   await expect(popup.getByRole('button', { name: 'Create Snippet', exact: true })).toBeVisible();
@@ -53,6 +64,7 @@ test('guides a new user through a saved shortcut, practice, and a restorable bac
 
   // The guide's JSON uses the same import format as the normal library.
   await extensionWorker.evaluate(() => chrome.storage.local.remove('fillin_snippets'));
+  await upgradeFixtureLibrary(extensionWorker);
   await popup.reload();
   await expect(popup.getByText('No snippets yet')).toBeVisible();
   await popup.locator('input[type="file"]').setInputFiles({
@@ -64,11 +76,20 @@ test('guides a new user through a saved shortcut, practice, and a restorable bac
   await expect(popup.getByText('hello@example.com', { exact: true })).toBeVisible();
 });
 
-test('lets a new user skip guidance without creating data and remembers the choice', async ({ context, extensionWorker, extensionId }) => {
+test('lets a new user skip guidance without creating data and remembers the choice', async ({
+  context,
+  extensionWorker,
+  extensionId,
+}) => {
   const popup = await openExtensionWindow(context, extensionWorker, extensionId, 'Save shortcut');
   await popup.getByRole('button', { name: 'Skip guide' }).click();
   await expect(popup.getByText('No snippets yet')).toBeVisible();
   await popup.reload();
   await expect(popup.getByText('No snippets yet')).toBeVisible();
-  expect((await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_snippets'))).fillin_snippets).toBeUndefined();
+  expect(
+    ((value: any) => value?.snippets ?? value)(
+      (await extensionWorker.evaluate(() => chrome.storage.local.get('fillin_snippets')))
+        .fillin_snippets
+    )
+  ).toBeUndefined();
 });

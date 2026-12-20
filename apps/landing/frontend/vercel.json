@@ -1,4 +1,8 @@
 {
+  "framework": "vite",
+  "installCommand": "corepack pnpm install --frozen-lockfile",
+  "buildCommand": "cd ../../.. && corepack pnpm --filter @fillin/shared build && corepack pnpm --filter @fillin/landing-frontend build",
+  "outputDirectory": "dist",
   "headers": [
     {
       "source": "/fillin-extension.zip",

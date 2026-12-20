@@ -6,7 +6,7 @@ import { CaptureEditor } from './CaptureEditor';
 import { snippetService } from '../services';
 
 vi.mock('../services', () => ({ snippetService: { getSnippets: vi.fn(), createSnippet: vi.fn() } }));
-let send: ReturnType<typeof vi.fn<[any], Promise<any>>>;
+let send: ReturnType<typeof vi.fn<[{ type: string }], Promise<{ ok: boolean; text?: string; error?: string }>>>;
 let close: MockInstance<[], void>;
 beforeEach(() => {
   vi.clearAllMocks();

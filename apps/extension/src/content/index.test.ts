@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { handleKeyDown, updateCache, updateStoredSnippetCache, getDeepActiveElement, getTargetElement } from './index';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { handleKeyDown, updateCache, updateStoredSnippetCache, isSnippetCurrent, getDeepActiveElement, getTargetElement } from './index';
+import { commandPalette } from './CommandPalette';
 
 describe('Content Script Replacer', () => {
   let input: HTMLInputElement;
@@ -24,7 +25,7 @@ describe('Content Script Replacer', () => {
     return event;
   };
 
-  it('disables expansion for invalid stored snippets and recovers with valid data', () => {
+  it('disables expansion for invalid stored snippets and recovers with valid data', async () => {
     const saved = { id: 'saved', trigger: '/email', content: 'saved@example.com', createdAt: 1, updatedAt: 1 };
     for (const invalid of [null, false, {}, [saved, { content: 'broken' }]]) {
       expect(() => updateStoredSnippetCache(invalid)).not.toThrow();
@@ -36,10 +37,22 @@ describe('Content Script Replacer', () => {
 
     updateStoredSnippetCache([saved]);
     expect(triggerExpansion().defaultPrevented).toBe(true);
-    expect(input.value).toBe('saved@example.com');
+    await vi.waitFor(() => expect(input.value).toBe('saved@example.com'));
+  });
+  it('does not invalidate an active snippet on pin-only envelope updates', () => {
+    const saved = { id: 'one', trigger: '/email', content: 'Saved', createdAt: 1, updatedAt: 1 };
+    const update = vi.spyOn(commandPalette, 'updateSnippets');
+    try {
+      updateStoredSnippetCache({ libraryVersion: 1, revision: 1, lastMutationId: 'one', snippets: [saved], pins: {} });
+      const current = update.mock.calls[0][0][0];
+      updateStoredSnippetCache({ libraryVersion: 1, revision: 2, lastMutationId: 'two', snippets: [saved], pins: { one: 10 } });
+      expect(update).toHaveBeenCalledTimes(1); expect(isSnippetCurrent(current)).toBe(true);
+      updateStoredSnippetCache([{ ...saved, content: 'Changed', updatedAt: 2 }]);
+      expect(isSnippetCurrent(current)).toBe(false);
+    } finally { update.mockRestore(); }
   });
 
-  it('intercepts Ctrl+Space and replaces trigger at the beginning', () => {
+  it('intercepts Ctrl+Space and replaces trigger at the beginning', async () => {
     input.value = '/email';
     input.selectionStart = 6;
     input.selectionEnd = 6;
@@ -47,11 +60,11 @@ describe('Content Script Replacer', () => {
     const event = triggerExpansion();
 
     expect(event.defaultPrevented).toBe(true);
-    expect(input.value).toBe('test@example.com');
+    await vi.waitFor(() => expect(input.value).toBe('test@example.com'));
     expect(input.selectionStart).toBe(16);
   });
 
-  it('intercepts Ctrl+Space and replaces trigger in the middle', () => {
+  it('intercepts Ctrl+Space and replaces trigger in the middle', async () => {
     input.value = 'Hello /email world';
     input.selectionStart = 12; // immediately after /email
     input.selectionEnd = 12;
@@ -59,7 +72,7 @@ describe('Content Script Replacer', () => {
     const event = triggerExpansion();
 
     expect(event.defaultPrevented).toBe(true);
-    expect(input.value).toBe('Hello test@example.com world');
+    await vi.waitFor(() => expect(input.value).toBe('Hello test@example.com world'));
     expect(input.selectionStart).toBe(22);
   });
 
@@ -84,7 +97,7 @@ describe('Content Script Replacer', () => {
     expect(event.defaultPrevented).toBe(false);
   });
 
-  it('handles empty replacement content properly', () => {
+  it('handles empty replacement content properly', async () => {
     input.value = '/empty';
     input.selectionStart = 6;
     input.selectionEnd = 6;
@@ -92,7 +105,7 @@ describe('Content Script Replacer', () => {
     const event = triggerExpansion();
 
     expect(event.defaultPrevented).toBe(true);
-    expect(input.value).toBe('');
+    await vi.waitFor(() => expect(input.value).toBe(''));
     expect(input.selectionStart).toBe(0);
   });
 
@@ -107,7 +120,7 @@ describe('Content Script Replacer', () => {
     expect(input.value).toBe('/unknown');
   });
 
-  it('handles multiple identical triggers correctly (replaces the one before cursor)', () => {
+  it('handles multiple identical triggers correctly (replaces the one before cursor)', async () => {
     input.value = '/email /email';
     input.selectionStart = 13;
     input.selectionEnd = 13;
@@ -115,7 +128,7 @@ describe('Content Script Replacer', () => {
     const event = triggerExpansion();
 
     expect(event.defaultPrevented).toBe(true);
-    expect(input.value).toBe('/email test@example.com');
+    await vi.waitFor(() => expect(input.value).toBe('/email test@example.com'));
   });
 
   it('ignores other keys', () => {
@@ -167,7 +180,7 @@ describe('Content Script Replacer', () => {
       expect(getTargetElement(fakeEvent)).toBe(shadowInput);
     });
 
-    it('successfully expands snippet inside a custom Web Component search bar using composedPath', () => {
+    it('successfully expands snippet inside a custom Web Component search bar using composedPath', async () => {
       const ytdSearchbox = document.createElement('div');
       document.body.appendChild(ytdSearchbox);
       const shadowRoot = ytdSearchbox.attachShadow({ mode: 'open' });
@@ -192,7 +205,7 @@ describe('Content Script Replacer', () => {
       handleKeyDown(event);
 
       expect(event.defaultPrevented).toBe(true);
-      expect(innerInput.value).toBe('test@example.com');
+      await vi.waitFor(() => expect(innerInput.value).toBe('test@example.com'));
       expect(innerInput.selectionStart).toBe(16);
     });
   });

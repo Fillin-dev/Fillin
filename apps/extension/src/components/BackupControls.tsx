@@ -7,6 +7,7 @@ import type { ImportPreview } from '../backup/BackupService';
 import { snippetService } from '../services';
 import { exportBackup } from '../utils/exportBackup';
 import { Dialog } from './Dialog';
+import { snippetRepository } from '../storage/repository';
 
 export function BackupControls({
   snippets,
@@ -30,6 +31,19 @@ export function BackupControls({
   const [replace, setReplace] = useState(false),
     [error, setError] = useState('');
   const [repair, setRepair] = useState(false);
+  const [hasPins, setHasPins] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void snippetRepository
+      .getPins()
+      .then((pins) => {
+        if (active) setHasPins(Object.keys(pins).length > 0);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [snippets]);
   const file = useRef<HTMLInputElement>(null),
     abort = useRef<AbortController>();
   const active = useRef(true),
@@ -56,7 +70,9 @@ export function BackupControls({
       const latest = await snippetService.getSnippets();
       if (
         format === 'zip' ||
-        (format === 'auto' && latest.some((snippet) => snippet.kind === 'media'))
+        (format === 'auto' &&
+          (latest.some((snippet) => snippet.kind === 'media') ||
+            Object.keys(await snippetRepository.getPins()).length > 0))
       )
         await exportFullBackup(controller.signal);
       else {
@@ -151,7 +167,7 @@ export function BackupControls({
         type="button"
         disabled={busy || disabled}
         title="Import snippets"
-        aria-label={hasMedia ? 'Import backup' : 'Import snippets from JSON'}
+        aria-label={hasMedia || hasPins ? 'Import backup' : 'Import snippets from JSON'}
         onClick={() => file.current?.click()}
       >
         <Upload size={15} aria-hidden="true" />
@@ -162,7 +178,7 @@ export function BackupControls({
         type="button"
         disabled={busy || disabled}
         title="Export snippets"
-        aria-label={hasMedia ? 'Export full backup' : 'Export snippets to JSON'}
+        aria-label={hasMedia || hasPins ? 'Export full backup' : 'Export snippets to JSON'}
         onClick={() => void exporting()}
       >
         <Download size={15} aria-hidden="true" />
@@ -196,7 +212,10 @@ export function BackupControls({
             <button type="button" className="popup-primary" onClick={() => void exporting('zip')}>
               Export full backup (.zip)
             </button>
-            <p>Text-only JSON excludes images and GIFs.</p>
+            <p>
+              Text-only JSON excludes images, GIFs and pins. Library backups exclude local edit
+              history, recently deleted snippets and recent activity.
+            </p>
             <button
               type="button"
               className="popup-secondary"

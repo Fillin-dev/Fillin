@@ -9,6 +9,8 @@ import { MediaPractice } from '../MediaPractice';
 import { Dialog } from '../../components/Dialog';
 import { formatMediaSize } from '../formatMediaSize';
 import { BackupControls } from '../../components/BackupControls';
+import { duplicateTrigger } from '../../services/libraryViews';
+import { openRecovery } from '../../recovery/openRecovery';
 
 const empty = { trigger: '', tags: '', caption: '', alt: '' };
 const fieldsFor = (snippet: MediaSnippet) => ({
@@ -21,6 +23,9 @@ const message = (error: unknown) =>
   error instanceof Error ? error.message : 'Something went wrong. Try again.';
 export function MediaEditor() {
   const id = useRef(new URLSearchParams(location.search).get('id'));
+  const duplicateMode = useRef(new URLSearchParams(location.search).get('duplicate') === '1');
+  const [duplicateSource, setDuplicateSource] = useState<MediaSnippet>();
+  const [allowCaptured, setAllowCaptured] = useState(false);
   const [fields, setFields] = useState(empty),
     [baseline, setBaseline] = useState(JSON.stringify(empty));
   const [library, setLibrary] = useState<Snippet[]>([]),
@@ -52,12 +57,13 @@ export function MediaEditor() {
   const dirty = JSON.stringify(fields) !== baseline || !!candidate;
   const current = saved && library.find((snippet) => snippet.id === saved.id);
   const stale = !!saved && (!current || current.updatedAt !== saved.updatedAt);
+  const sourceChanged = !!duplicateSource && library.find(snippet => snippet.id === duplicateSource.id)?.updatedAt !== duplicateSource.updatedAt;
   const trigger = fields.trigger.startsWith('/') ? fields.trigger : '/' + fields.trigger;
   const duplicate = library.some(
     (snippet) => snippet.trigger === trigger && snippet.id !== saved?.id
   );
   const valid =
-    /^\/[a-zA-Z0-9_-]+$/.test(trigger) && !duplicate && !!display && !stale && !loadError;
+    /^\/[a-zA-Z0-9_-]+$/.test(trigger) && !duplicate && !!display && !stale && !loadError && (!sourceChanged || allowCaptured);
   const busy = preparing || saving;
 
   const refreshLibrary = async () => {
@@ -102,9 +108,12 @@ export function MediaEditor() {
             'This image snippet was removed or is unavailable. Your other snippets have not changed.'
           );
         const next = fieldsFor(snippet);
+        if (duplicateMode.current) next.trigger = duplicateTrigger(snippet.trigger, snippets);
         setFields(next);
         setBaseline(JSON.stringify(next));
-        setSaved(snippet);
+        setSaved(duplicateMode.current ? undefined : snippet);
+        setDuplicateSource(duplicateMode.current ? snippet : undefined);
+        setAllowCaptured(false);
         setFilename(snippet.originalFilename);
         setCandidate(undefined);
         setDisplay(undefined);
@@ -225,11 +234,15 @@ export function MediaEditor() {
           id: saved?.id,
           expectedUpdatedAt: saved?.updatedAt,
           signal: controller.signal,
+          duplicate: duplicateSource,
+          allowCaptured,
         }
       );
       if (!active.current) return;
       libraryRead.current++;
       id.current = record.id;
+      duplicateMode.current = false;
+      setDuplicateSource(undefined);
       history.replaceState(null, '', '?id=' + encodeURIComponent(record.id));
       const next = fieldsFor(record);
       setSaved(record);
@@ -243,6 +256,7 @@ export function MediaEditor() {
       void checkMedia();
     } catch (error) {
       if (active.current) setError(message(error));
+      void refreshLibrary();
     } finally {
       submitting.current = false;
       if (active.current) setSaving(false);
@@ -286,6 +300,7 @@ export function MediaEditor() {
           <img src="/icon48.png" alt="" />
           Fillin<span>Visual snippets</span>
         </a>
+        <button type="button" className="media-text-button" disabled={busy} onClick={() => void openRecovery(saved?.id).catch(error => setError(message(error)))}>History & recovery</button>
         <button
           type="button"
           className="media-text-button"
@@ -299,7 +314,7 @@ export function MediaEditor() {
         <div className="media-intro">
           <div>
             <span className="media-eyebrow">YOUR VISUAL LIBRARY</span>
-            <h1>{saved ? 'An image worth keeping.' : 'Your image. One shortcut away.'}</h1>
+            <h1>{duplicateSource ? 'Make it your own.' : saved ? 'An image worth keeping.' : 'Your image. One shortcut away.'}</h1>
             <p>Give a useful image or GIF a shortcut, then try it in your own little workspace.</p>
           </div>
           <span className="media-local-badge">Saved locally</span>
@@ -348,6 +363,7 @@ export function MediaEditor() {
                 </button>
               </div>
             )}
+            {duplicateSource && <div className={sourceChanged ? 'media-error' : 'media-panel'} role={sourceChanged ? 'alert' : 'status'}><p>Duplicate draft of {duplicateSource.trigger}. Nothing new is saved yet.</p>{sourceChanged && <><p>The source changed or was removed. Your draft is preserved. If removed, restore the source or choose a replacement file.</p><button type="button" disabled={busy} onClick={() => action('reload')}>Reload source and reset draft</button><label><input type="checkbox" checked={allowCaptured} onChange={event => setAllowCaptured(event.target.checked)} />Keep my captured draft as a separate snippet</label></>}</div>}
             <form
               onSubmit={(event) => {
                 event.preventDefault();

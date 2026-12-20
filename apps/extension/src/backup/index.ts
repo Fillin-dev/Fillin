@@ -6,8 +6,8 @@ import { prepareBackup, writeBackup } from './workerClient';
 export const backupService = new BackupService(snippetRepository, mediaAssets, mediaSnippetService);
 export { prepareBackup };
 export async function exportFullBackup(signal?: AbortSignal): Promise<void> {
-  const blob = await backupService.snapshot((snippets, assets) =>
-    writeBackup(snippets, [...assets.values()], signal)
+  const blob = await backupService.snapshot((snippets, assets, pins) =>
+    writeBackup(snippets, [...assets.values()], signal, pins)
   );
   if (signal?.aborted) throw new Error('Backup cancelled.');
   const url = URL.createObjectURL(blob),

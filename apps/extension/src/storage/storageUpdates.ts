@@ -1,4 +1,8 @@
+import { isRecentEvent, type RecentEvent } from './recentActivity';
+
 export type StorageUpdateRequest =
+  | { type: 'FILLIN_STORAGE_UPDATE'; operation: 'recordRecent'; event: RecentEvent }
+  | { type: 'FILLIN_STORAGE_UPDATE'; operation: 'clearRecent' }
   | { type: 'FILLIN_STORAGE_UPDATE'; operation: 'setSuggestions'; enabled: boolean }
   | {
       type: 'FILLIN_STORAGE_UPDATE';
@@ -60,6 +64,10 @@ export function isStorageUpdateRequest(
   const request = value as Record<string, unknown>;
   if (request.type !== 'FILLIN_STORAGE_UPDATE') return false;
   switch (request.operation) {
+    case 'recordRecent':
+      return isRecentEvent(request.event);
+    case 'clearRecent':
+      return true;
     case 'setSuggestions':
       return typeof request.enabled === 'boolean';
     case 'recordExpansion':

@@ -89,7 +89,11 @@ export const HalftoneHorse = () => {
       !disposed && loaded && visible && !document.hidden && !motion.matches && !pausedRef.current;
     const tick = (now: number) => {
       frame = 0;
-      if (!canAnimate()) return;
+      if (!canAnimate()) {
+        video.pause();
+        if (visible && !document.hidden) draw(false);
+        return;
+      }
       if (now - lastFrame >= 1000 / 30) {
         draw(true);
         lastFrame = now;
@@ -167,6 +171,11 @@ export const HalftoneHorse = () => {
       sync();
       setUnavailable(true);
     };
+    // A queued media play event may arrive after a preference/visibility change.
+    // Enforce the current policy even before the play promise settles.
+    const playbackStarted = () => {
+      if (!canAnimate()) video.pause();
+    };
     const motionChange = () => {
       setReducedMotion(motion.matches);
       pointerLeave();
@@ -198,6 +207,8 @@ export const HalftoneHorse = () => {
     stage.addEventListener('pointercancel', pointerLeave);
     video.addEventListener('loadeddata', loadedData);
     video.addEventListener('error', mediaError);
+    video.addEventListener('play', playbackStarted);
+    video.addEventListener('playing', playbackStarted);
     document.addEventListener('visibilitychange', sync);
     motion.addEventListener('change', motionChange);
     setReducedMotion(motion.matches);
@@ -219,6 +230,8 @@ export const HalftoneHorse = () => {
       stage.removeEventListener('pointercancel', pointerLeave);
       video.removeEventListener('loadeddata', loadedData);
       video.removeEventListener('error', mediaError);
+      video.removeEventListener('play', playbackStarted);
+      video.removeEventListener('playing', playbackStarted);
       document.removeEventListener('visibilitychange', sync);
       motion.removeEventListener('change', motionChange);
     };

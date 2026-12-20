@@ -3,6 +3,12 @@ import { Snippet, TemplateOptions, getTemplateFields, resolveTemplate, resolveIn
 import { ArrowLeft, Save, X, AlertTriangle, Check } from 'lucide-react';
 
 interface Props {
+  onOpenRecovery?: () => void;
+  duplicate?: boolean;
+  sourceChanged?: boolean;
+  allowCaptured?: boolean;
+  onAllowCaptured?: (value: boolean) => void;
+  onReloadSource?: () => void;
   snippet?: Snippet;
   initialContent?: string;
   initialTrigger?: string;
@@ -18,7 +24,7 @@ interface Props {
   error?: string | null;
 }
 
-export function SnippetForm({ snippet, initialContent, initialTrigger, existingSnippets, onSave, onCancel, error }: Props) {
+export function SnippetForm({ snippet, initialContent, initialTrigger, existingSnippets, onSave, onCancel, error, duplicate, sourceChanged, allowCaptured, onAllowCaptured, onReloadSource, onOpenRecovery }: Props) {
   const [trigger, setTrigger] = useState(snippet?.trigger || initialTrigger || '/');
   const [content, setContent] = useState(snippet?.content ?? initialContent ?? '');
   const contentRef = useRef<HTMLTextAreaElement>(null);
@@ -106,7 +112,7 @@ export function SnippetForm({ snippet, initialContent, initialTrigger, existingS
 
   const validTrigger = /^\/[a-zA-Z0-9_-]+$/.test(trigger);
   const isValid =
-    validTrigger && content.trim().length > 0 && conflict.type !== 'duplicate' && !preview.error;
+    validTrigger && content.trim().length > 0 && conflict.type !== 'duplicate' && !preview.error && (!duplicate || !sourceChanged || !!allowCaptured);
 
   const handleAddTag = (val: string) => {
     const clean = val
@@ -170,12 +176,13 @@ export function SnippetForm({ snippet, initialContent, initialTrigger, existingS
           <ArrowLeft size={18} />
         </button>
         <div>
-          <h1>{snippet ? 'Edit Snippet' : 'New Snippet'}</h1>
-          <p>{snippet ? 'Fine-tune your saved shortcut.' : 'A few letters. Your full message.'}</p>
+          <h1>{duplicate ? 'Duplicate Snippet' : snippet ? 'Edit Snippet' : 'New Snippet'}</h1>
+          <p>{duplicate ? 'A separate copy. Save when you are ready.' : snippet ? 'Fine-tune your saved shortcut.' : 'A few letters. Your full message.'}</p>
         </div>
       </header>
       <form onSubmit={handleSubmit} className="snippet-form" aria-busy={isSubmitting}>
         <div className="editor-scroll">
+          {duplicate && sourceChanged && <div className="form-warning" role="alert"><p>The source changed or was removed. Your draft is preserved.</p>{onReloadSource && <button type="button" className="popup-secondary" onClick={onReloadSource}>Reload source and reset draft</button>}<label className="format-option"><input type="checkbox" checked={!!allowCaptured} onChange={event => onAllowCaptured?.(event.target.checked)} />Keep my captured draft as a separate snippet</label></div>}
           {localError && (
             <div role="alert" className="form-error">
               {localError}
@@ -409,9 +416,10 @@ export function SnippetForm({ snippet, initialContent, initialTrigger, existingS
           </label>
         </div>
         <footer className="editor-footer">
+          {onOpenRecovery && <button type="button" className="recovery-open-link" disabled={isSubmitting} onClick={onOpenRecovery}>History & recovery</button>}
           <button type="submit" disabled={isSubmitting || !isValid} className="popup-primary">
             <Save size={16} aria-hidden="true" />
-            {isSubmitting ? 'Saving...' : snippet ? 'Update Snippet' : 'Save Snippet'}
+            {isSubmitting ? 'Saving...' : duplicate ? 'Save Duplicate' : snippet ? 'Update Snippet' : 'Save Snippet'}
           </button>
           <p>Saved locally in your browser.</p>
         </footer>

@@ -1,3 +1,4 @@
+import { upgradeFixtureLibrary } from './library-fixture';
 import { test, expect } from './fixtures';
 
 test.beforeEach(async ({ extensionWorker }) => {
@@ -50,6 +51,7 @@ test.beforeEach(async ({ extensionWorker }) => {
       ],
     });
   });
+  await upgradeFixtureLibrary(extensionWorker);
 });
 
 test('keeps library actions visible, filters predictably, and shows safe readable previews', async ({
@@ -58,7 +60,9 @@ test('keeps library actions visible, filters predictably, and shows safe readabl
   await popup.setViewportSize({ width: 400, height: 600 });
   const first = popup.locator('.snippet-card').first();
   await expect(first.getByRole('button', { name: 'Edit snippet', exact: true })).toBeVisible();
+  await first.locator('summary').click();
   await expect(first.getByRole('button', { name: 'Delete snippet', exact: true })).toBeVisible();
+  await first.locator('summary').press('Escape');
   await expect(popup.getByRole('button', { name: 'Export snippets to JSON' })).toBeInViewport();
   await popup.locator('body').screenshot({ path: testInfo.outputPath('library.png') });
   await popup.getByRole('button', { name: '#work', exact: true }).click();
@@ -91,6 +95,8 @@ test('keeps saving visible and makes cancel and delete work safely from the keyb
   await popup.getByRole('button', { name: 'Update Snippet', exact: true }).click();
   await expect(popup.getByRole('button', { name: 'Create Snippet', exact: true })).toBeVisible();
   const firstDelete = popup.getByRole('button', { name: 'Delete snippet', exact: true }).first();
+  const more = popup.locator('.snippet-card summary').first();
+  await more.press('Enter');
   await firstDelete.click();
   let dialog = popup.getByRole('dialog', { name: 'Delete snippet?' });
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
@@ -98,6 +104,7 @@ test('keeps saving visible and makes cancel and delete work safely from the keyb
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
   await expect(dialog).toHaveCount(0);
   await expect(popup.getByText('/welcome', { exact: true })).toBeVisible();
+  await more.press('Enter');
   await firstDelete.click();
   dialog = popup.getByRole('dialog', { name: 'Delete snippet?' });
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).press('Shift+Tab');
@@ -105,7 +112,8 @@ test('keeps saving visible and makes cancel and delete work safely from the keyb
   await dialog.getByRole('button', { name: 'Delete', exact: true }).press('Tab');
   await expect(dialog.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
   await popup.keyboard.press('Escape');
-  await expect(firstDelete).toBeFocused();
+  await expect(more).toBeFocused();
+  await more.press('Enter');
   await firstDelete.click();
   await popup.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(popup.getByText('/welcome', { exact: true })).toHaveCount(0);

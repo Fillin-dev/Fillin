@@ -40,5 +40,5 @@ function run<T>(request: unknown, signal?: AbortSignal): Promise<T> {
 }
 export const prepareBackup = (file: Blob, signal?: AbortSignal) =>
   run<PreparedBackup>({ action: 'read', file }, signal);
-export const writeBackup = (snippets: Snippet[], assets: PreparedMedia[], signal?: AbortSignal) =>
-  run<Blob>({ action: 'write', snippets, assets }, signal);
+export const writeBackup = (snippets: Snippet[], assets: PreparedMedia[], signal?: AbortSignal, pins: Record<string, number> = {}) =>
+  run<Blob>({ action: 'write', snippets, assets, pins }, signal);

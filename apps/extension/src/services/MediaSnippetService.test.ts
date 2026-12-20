@@ -71,6 +71,25 @@ describe('recoverable media writes and snapshots', () => {
     caption: 'Literal {{name}}',
     tags: ['help'],
   });
+  it('duplicates immutable media by reference and changes only the new copy', async () => {
+    const source = await media.save(draft(), file());
+    const copy = await media.save(draft('/image-copy'), undefined, { duplicate: source });
+    expect(copy.id).not.toBe(source.id);
+    expect(copy.assetId).toBe(source.assetId);
+    expect(assets.records.size).toBe(1);
+    await media.save({ ...draft('/image-copy'), caption: 'Changed' }, file('replacement'), { id: copy.id, expectedUpdatedAt: copy.updatedAt });
+    expect((await snippets.getAll()).find(snippet => snippet.id === source.id)).toEqual(source);
+    expect(await mediaHash((await assets.read(source.assetId))!.original)).toBe(source.assetId);
+  });
+  it('requires explicit consent for a changed media source and a replacement for a removed source', async () => {
+    const source = await media.save(draft(), file());
+    await media.save({ ...draft(), caption: 'Newer' }, undefined, { id: source.id, expectedUpdatedAt: source.updatedAt });
+    await expect(media.save(draft('/copy'), undefined, { duplicate: source })).rejects.toThrow('source changed');
+    expect((await media.save(draft('/copy'), undefined, { duplicate: source, allowCaptured: true })).assetId).toBe(source.assetId);
+    await text.deleteSnippet(source.id);
+    await expect(media.save(draft('/removed-copy'), undefined, { duplicate: source, allowCaptured: true })).rejects.toThrow('removed');
+    expect((await media.save(draft('/removed-copy'), file('replacement'), { duplicate: source, allowCaptured: true })).assetId).not.toBe(source.assetId);
+  });
   beforeEach(() => {
     vi.stubGlobal('Blob', NodeBlob);
     vi.stubGlobal('crypto', webcrypto);

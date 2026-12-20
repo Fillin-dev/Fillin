@@ -93,6 +93,44 @@ export class SnippetService {
     return this.repository.getAll();
   }
 
+  async getPins(): Promise<Record<string, number>> {
+    return await this.repository.getPins?.() ?? {};
+  }
+
+  async setPinned(id: string, pinned: boolean): Promise<void> {
+    return withSnippetWriteLock(async () => {
+      const snippets = await this.repository.getAll();
+      if (!snippets.some(snippet => snippet.id === id)) throw new Error('This snippet was removed. Reload your library.');
+      // The schema deliberately excludes this object key. Never report a pin
+      // as saved when its legacy identity cannot survive canonical validation.
+      if (pinned && id === '__proto__') throw new Error('Duplicate this legacy snippet before pinning it. Your saved content is unchanged.');
+      const previous = await this.getPins();
+      const entries = Object.entries(previous).filter(([key]) => key !== id);
+      if (pinned) entries.push([id, Math.max(Date.now(), ...Object.values(previous).map(time => time + 1))]);
+      await this.repository.save(snippets, { pins: Object.fromEntries(entries) });
+    });
+  }
+
+  async duplicateSnippet(
+    source: Snippet,
+    draft: Pick<Snippet, 'trigger' | 'content' | 'isHtml' | 'tags' | 'templateVersion' | 'dateFormat' | 'editAfterInsert'>,
+    allowCaptured = false
+  ): Promise<Snippet> {
+    if (source.kind === 'media') throw new Error('Duplicate visual snippets in the image editor.');
+    return withSnippetWriteLock(async () => {
+      const snippets = await this.repository.getAll();
+      const current = snippets.find(snippet => snippet.id === source.id);
+      if ((!current || current.updatedAt !== source.updatedAt) && !allowCaptured)
+        throw new Error('The source changed or was removed. Reload the source or explicitly keep your captured draft.');
+      if (snippets.some(snippet => snippet.trigger.toLowerCase() === draft.trigger.toLowerCase()))
+        throw new Error(`Snippet with trigger "${draft.trigger}" already exists.`);
+      const now = Date.now();
+      const duplicate = snippetSchema.parse({ ...draft, id: crypto.randomUUID(), createdAt: now, updatedAt: now });
+      await this.repository.save([...snippets, duplicate]);
+      return duplicate;
+    });
+  }
+
   async getSnippetByTrigger(trigger: string): Promise<Snippet | undefined> {
     const snippets = await this.repository.getAll();
     return snippets.find((s) => s.trigger === trigger);
@@ -100,7 +138,8 @@ export class SnippetService {
 
   async updateSnippet(
     id: string,
-    updates: Partial<Pick<Snippet, 'trigger' | 'content' | 'isHtml' | 'tags' | 'templateVersion' | 'dateFormat' | 'editAfterInsert'>>
+    updates: Partial<Pick<Snippet, 'trigger' | 'content' | 'isHtml' | 'tags' | 'templateVersion' | 'dateFormat' | 'editAfterInsert'>>,
+    expectedUpdatedAt?: number
   ): Promise<Snippet> {
     return withSnippetWriteLock(async () => {
       const snippets = await this.repository.getAll();
@@ -111,6 +150,7 @@ export class SnippetService {
       }
 
       const currentSnippet = snippets[index];
+      if (expectedUpdatedAt !== undefined && currentSnippet.updatedAt !== expectedUpdatedAt) throw new Error('This snippet changed in another window. Reload it before saving.');
       if (currentSnippet.kind === 'media') throw new Error('Use the media editor to change this snippet.');
 
       if (updates.trigger && updates.trigger !== currentSnippet.trigger) {
@@ -133,7 +173,7 @@ export class SnippetService {
               ? updates.tags
               : undefined
             : currentSnippet.tags,
-        updatedAt: Date.now(),
+        updatedAt: Math.max(Date.now(), currentSnippet.updatedAt + 1),
       };
 
       const parsed = snippetSchema.safeParse(updatedSnippet);
@@ -150,10 +190,11 @@ export class SnippetService {
     });
   }
 
-  async deleteSnippet(id: string): Promise<void> {
+  async deleteSnippet(id: string, expectedUpdatedAt?: number): Promise<void> {
     return withSnippetWriteLock(async () => {
       const snippets = await this.repository.getAll();
       const filtered = snippets.filter((s) => s.id !== id);
+      if (expectedUpdatedAt !== undefined && snippets.find(s => s.id === id)?.updatedAt !== expectedUpdatedAt) throw new Error('This snippet changed in another window. Review it again before deleting.');
 
       if (filtered.length === snippets.length) {
         throw new Error(`Snippet with ID "${id}" not found.`);
@@ -202,7 +243,7 @@ export class SnippetService {
             templateVersion: snippet.templateVersion,
             dateFormat: snippet.dateFormat,
             editAfterInsert: snippet.editAfterInsert,
-            updatedAt: Date.now(),
+            updatedAt: Math.max(Date.now(), curr.updatedAt + 1),
           });
           updated++;
         } else {
@@ -222,7 +263,7 @@ export class SnippetService {
       }
 
       const result = Array.from(existingMap.values());
-      await this.repository.save(result);
+      await this.repository.save(result, { reason: 'imported' });
 
       return { imported, updated, skipped };
     });

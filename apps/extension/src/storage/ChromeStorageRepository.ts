@@ -1,45 +1,36 @@
-import { Snippet } from '@fillin/shared';
-import { SnippetRepository } from './SnippetRepository';
-import {
-  validateSnippetLibrary,
-  SNIPPET_READ_ERROR,
-  SNIPPET_WRITE_ERROR,
-} from './validateSnippetLibrary';
+import { type LibraryEnvelope } from '@fillin/shared';
+import { JournaledLibrary } from './JournaledLibrary';
+import type { RecoveryStore } from './RecoveryStore';
+import { SNIPPET_READ_ERROR, SNIPPET_WRITE_ERROR } from './validateSnippetLibrary';
 
-const STORAGE_KEY = 'fillin_snippets';
-
-export class ChromeStorageRepository implements SnippetRepository {
-  async getAll(): Promise<Snippet[]> {
-    if (typeof chrome === 'undefined' || !chrome.storage?.local) {
-      throw new Error(SNIPPET_READ_ERROR);
-    }
-
-    return new Promise((resolve, reject) => {
-      chrome.storage.local.get(STORAGE_KEY, (result) => {
-        if (chrome.runtime.lastError) {
-          return reject(new Error(SNIPPET_READ_ERROR));
-        }
-        try {
-          const value = result[STORAGE_KEY];
-          resolve(validateSnippetLibrary(value === undefined ? [] : value));
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
+export class ChromeStorageRepository extends JournaledLibrary {
+  constructor(recovery?: RecoveryStore, now?: () => number) {
+    super(
+      {
+        read: () =>
+          new Promise((resolve, reject) => {
+            if (typeof chrome === 'undefined' || !chrome.storage?.local) {
+              reject(new Error(SNIPPET_READ_ERROR));
+              return;
+            }
+            chrome.storage.local.get('fillin_snippets', (result) => {
+              if (chrome.runtime.lastError) reject(new Error(SNIPPET_READ_ERROR));
+              else resolve(result.fillin_snippets);
+            });
+          }),
+        write: (value: LibraryEnvelope) =>
+          new Promise((resolve, reject) => {
+            chrome.storage.local.set({ fillin_snippets: value }, () => {
+              if (chrome.runtime.lastError) reject(new Error(SNIPPET_WRITE_ERROR));
+              else resolve();
+            });
+          }),
+      },
+      recovery,
+      now
+    );
   }
-
-  async save(snippets: Snippet[]): Promise<void> {
-    const validated = validateSnippetLibrary(snippets);
-    await this.getAll();
-
-    return new Promise((resolve, reject) => {
-      chrome.storage.local.set({ [STORAGE_KEY]: validated }, () => {
-        if (chrome.runtime.lastError) {
-          return reject(new Error(SNIPPET_WRITE_ERROR));
-        }
-        resolve();
-      });
-    });
+  async getPins() {
+    return (await this.getState())?.pins ?? {};
   }
 }

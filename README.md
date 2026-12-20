@@ -31,6 +31,7 @@ Type `/email` to insert your email address, or save a screenshot as `/setup` and
 
 ##  Key Features
 
+- **Daily library controls and recovery (0.3.0)**: Duplicate snippets, pin favourites, find recent confirmed insertions, undo deletion, and review local edit history or Recently deleted. Existing libraries require an explicit recovery-storage upgrade; export a backup first. Full backups include current snippets, pins and original media, but exclude history and trash. See [daily use and recovery](docs/product/daily-use-and-recovery.md).
 -  **Text Expansion**: Type a text trigger (e.g. `/email`) and hit `Ctrl + Space` to expand it inline.
 -  **Visual Snippets (0.2.0)**: Save local PNG, JPEG and GIF files with shortcuts, tags, captions and image descriptions. Try them in practice, preview before inserting into native rich-text fields, or explicitly copy/download for other editors. GIF originals retain animation. See [the visual-snippet guide](docs/product/visual-snippets.md) for supported destinations and limits.
 -  **Fill-In Templates (0.1.0)**: Enable **Use template values** for a plain-text snippet such as `Hi {{name}}, thanks for contacting {{company}}.` Expanding asks for each field once, previews the finished message, and inserts it after confirmation. Answers are not saved. Repeated names share one value; `{{date}}`, `{{time}}`, and `{{datetime}}` remain automatic. See [template usage and limits](docs/development/template-fields.md).
@@ -43,7 +44,7 @@ Type `/email` to insert your email address, or save a screenshot as `/setup` and
 -  **Universal DOM & Canvas Adapters**:
   - **Standard Inputs & Textareas**: Full support for `<input>` and `<textarea>` elements.
   - **React-Controlled Fields**: Bypasses React's internal value setter override (`Object.getOwnPropertyDescriptor`) so synthetic events bubble naturally.
-  - **Rich-Text & ContentEditable Editors**: Native support for complex wrappers like Notion, Gmail, and rich text editors (`isContentEditable`).
+  - **Rich-Text & ContentEditable Editors**: Tested native rich-text fields use the generic contenteditable adapter. Managed editors such as Gmail and Notion require separate persistence and undo verification; appearing editable is not a support guarantee. See the [Gmail feasibility work](docs/development/gmail-feasibility.md).
   - **Web Components & Shadow DOM**: Pierces Shadow DOM boundaries (e.g., YouTube search bar) and dispatches composed input/change events across shadow boundaries.
   - **Google Docs Canvas Adapter**: Dedicated adapter with an ephemeral, privacy-first keystroke buffer and clipboard bridge tailored for Google Docs' custom HTML5 canvas rendering engine.
   - **Restricted Inputs**: Automatically handles cursor position calculation for HTML5 input types (`search`, `url`, `tel`).

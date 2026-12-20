@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Blob as NodeBlob } from 'node:buffer';
 import { webcrypto } from 'node:crypto';
+import type { MediaSnippet } from '@fillin/shared';
 
-const state = vi.hoisted(() => ({ library: [] as any[], domains: [] as string[], read: vi.fn() }));
+type FixtureSnippet = Pick<MediaSnippet, 'id' | 'kind' | 'updatedAt' | 'assetId' | 'mime' | 'byteSize' | 'width' | 'height' | 'frameCount'>;
+type TransferResponse = { ok: true; value: { token?: string; data?: string } | null } | { ok: false; error: string };
+const state = vi.hoisted(() => ({ library: [] as FixtureSnippet[], domains: [] as string[], read: vi.fn() }));
 vi.mock('../storage/ChromeStorageRepository', () => ({
   ChromeStorageRepository: class {
     async getAll() {
@@ -28,7 +31,7 @@ describe('selected media transfer boundaries', () => {
   let listener: (
     request: unknown,
     sender: chrome.runtime.MessageSender,
-    respond: (value: any) => void
+    respond: (value: TransferResponse) => void
   ) => unknown;
   const sender = {
     id: 'fillin',
@@ -37,9 +40,13 @@ describe('selected media transfer boundaries', () => {
     documentId: 'document-a',
     url: 'https://example.com/editor',
   } as chrome.runtime.MessageSender;
-  const request = (value: Record<string, unknown>, from = sender): Promise<any> =>
+  const request = (value: Record<string, unknown>, from = sender): Promise<TransferResponse> =>
     new Promise((resolve) => listener({ type: 'FILLIN_MEDIA', ...value }, from, resolve));
   const begin = () => request({ action: 'begin', id: 'image', revision: 1 });
+  const tokenFrom = (response: TransferResponse | undefined): string => {
+    if (!response?.ok || !response.value?.token) throw new Error('Expected a transfer token');
+    return response.value.token;
+  };
   beforeEach(() => {
     vi.stubGlobal('Blob', NodeBlob);
     vi.stubGlobal('crypto', webcrypto);
@@ -101,9 +108,7 @@ describe('selected media transfer boundaries', () => {
     expect(state.read).not.toHaveBeenCalled();
   });
   it('binds transfers to a tab, frame and document, and checks offsets and current revisions', async () => {
-    const {
-      value: { token },
-    } = await begin();
+    const token = tokenFrom(await begin());
     for (const from of [
       { ...sender, frameId: 1 },
       { ...sender, documentId: 'document-b' },
@@ -118,9 +123,7 @@ describe('selected media transfer boundaries', () => {
         ).ok
       ).toBe(false);
     expect((await request({ action: 'chunk', token, part: 'original', offset: 1 })).ok).toBe(false);
-    expect(
-      (await request({ action: 'chunk', token, part: 'original', offset: 0 })).value.data
-    ).toBe('aW1hZ2U=');
+    expect(await request({ action: 'chunk', token, part: 'original', offset: 0 })).toMatchObject({ ok: true, value: { data: 'aW1hZ2U=' } });
     state.library[0] = { ...state.library[0], updatedAt: 2 };
     expect((await request({ action: 'check', token })).ok).toBe(false);
     expect((await request({ action: 'chunk', token, part: 'original', offset: 0 })).ok).toBe(false);
@@ -132,9 +135,7 @@ describe('selected media transfer boundaries', () => {
     });
     expect((await begin()).ok).toBe(false);
     state.domains = [];
-    const {
-      value: { token },
-    } = await begin();
+    const token = tokenFrom(await begin());
     state.domains = ['example.com'];
     expect((await request({ action: 'chunk', token, part: 'original', offset: 0 })).ok).toBe(false);
   });
@@ -142,15 +143,12 @@ describe('selected media transfer boundaries', () => {
     const results = await Promise.all(Array.from({ length: 12 }, begin));
     expect(results.filter((result) => result.ok)).toHaveLength(8);
     expect(state.read).toHaveBeenCalledTimes(8);
-    const token = results.find((result) => result.ok).value.token;
+    const token = tokenFrom(results.find((result) => result.ok));
     expect((await request({ action: 'close', token })).ok).toBe(true);
     expect((await begin()).ok).toBe(true);
   });
   it('expires abandoned tokens without exposing bytes', async () => {
-    const now = Date.now(),
-      {
-        value: { token },
-      } = await begin();
+    const now = Date.now(), token = tokenFrom(await begin());
     vi.spyOn(Date, 'now').mockReturnValue(now + 121_000);
     expect((await request({ action: 'chunk', token, part: 'original', offset: 0 })).ok).toBe(false);
   });
